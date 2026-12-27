@@ -1,0 +1,30 @@
+import { progress, stages, objective, numberText, places, type Challenge } from './progress.ts'
+import { medal } from './rush.ts'
+
+const el=(id:string)=>document.getElementById(id)!
+
+export function showResult(challenge:Challenge,car:string,city:boolean,time:number,points:number,peak:number,place:number){
+  const {stage,target}=challenge
+  const track=city?'New York':'Alpine Circuit'
+  const record=target && progress.record(car,city,points)
+  const award=target?medal(points,target):''
+  const outcome=stage===undefined?undefined:progress.finish(stage,car,place,points)
+  const champion=outcome?.unlocked && progress.cleared===stages.length
+  const name=stage===undefined?'Drift Rush':stages[stage].name
+  el('resultEvent').textContent=name+'  /  '+track
+  el('resultTitle').textContent=champion?'Champion':target?(award?award+' medal':'Target missed'):
+    outcome?.passed?'Event cleared':'Try again'
+  el('resultTitle').className=champion?'Gold':award
+  el('resultValue').textContent=target?numberText(points)+' pts':places[place-1]+' place'
+  el('resultDetail').textContent=target?'Target '+numberText(target)+'  ·  Peak ×'+peak+'  ·  '+time.toFixed(3)+' s':
+    objective(stage!)+'  ·  '+time.toFixed(3)+' s'
+  const news=[]
+  if(target)news.push((record?'New personal best':'Personal best')+'  '+numberText(progress.best(car,city))+' pts')
+  if(outcome?.earned)news.push('+'+numberText(outcome.earned)+' CR')
+  el('resultReward').textContent=news.join('  /  ')
+  const note=champion?'Koenigsegg Jesko unlocked':outcome?.unlocked?'Next up  ·  '+stages[progress.cleared].name:
+    outcome?'Balance  ·  '+numberText(progress.credits)+' CR':''
+  el('resultNote').textContent=note+(progress.saved?'':'  ·  Session only, browser storage unavailable')
+  el('continueLabel').textContent=outcome?'Career':'Drift Rush'
+  el('finish').hidden=false
+}

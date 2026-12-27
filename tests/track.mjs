@@ -1,0 +1,803 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { createTestDrive, placeChaseCamera } from '../src/test-drive.ts'
+import { advanceTrial, assistedSpeed, FIRST_BEND, projectOntoTrial, circuitPoint, TRIAL_LENGTH, BRIDGE_CENTER_X, BRIDGE_HALF_LENGTH, BRIDGE_HEIGHT, BRIDGE_Z, newTrialRun, roadHeight, TRIAL_START_Z } from '../src/trial-route.ts'
+import { TUNNEL_START, TUNNEL_LENGTH, TUNNEL_X, TUNNEL_ENTRY_Z, TUNNEL_EXIT_Z } from '../src/trial-route.ts'
+import { alpineTunnel, tunnelCover } from '../src/alpine-tunnel.ts'
+import { mirrorView, reflectVehicle, winterPavement } from '../src/winter-pavement.ts'
+import { buildCircuitScenery } from '../src/circuit-scenery.ts'
+import { createMinimap, mapPoint } from '../src/minimap.ts'
+import { activateNitro, newRun, NITRO_TICKS, STEP, updateSpeed } from '../src/driving.ts'
+import { exhaustFlames, outlets } from '../src/exhaust-flames.ts'
+import { reflectionLayer } from '../src/winter-pavement.ts'
+import { collectNitro, pickups } from '../src/nitro.ts'
+import cars from '../src/cars.json' with {type:'json'}
+
+// Exercise the actual course, camera and input handlers without a GPU.
+const fields = new Map()
+function hudNode(){
+  return {
+    style:{},children:[],attributes:{},
+    setAttribute(key,value){this.attributes[key]=value},
+    appendChild(child){
+      this.children.push(child)
+      child.remove=()=>this.children.splice(this.children.indexOf(child),1)
+    }
+  }
+}
+function markerPosition(node) {
+  const coords=node.attributes.transform.match(/^translate\((.+) (.+)\)$/)
+  return {x:Number(coords[1]),y:Number(coords[2])}
+}
+globalThis.document = {
+  createElementNS:hudNode,
+  getElementById(id) {
+    if(!fields.has(id)) fields.set(id,hudNode())
+    return fields.get(id)
+  }
+}
+const label = id => fields.get(id).textContent
+const garage = new T.Scene()
+let left = false
+const circuit = {scene:new T.Scene(),sun:new T.DirectionalLight()}
+const drive = createTestDrive(garage,()=>{left=true},circuit)
+function key(code,type='keydown') {
+  drive.key({code,type,preventDefault(){}})
+}
+let scene, camera
+const renderer = {
+  render(s,c) {
+    scene = s
+    camera = c
+    c.updateMatrixWorld()
+  }
+}
+const frame = (seconds=1/60) => {
+  for(let i=0;i<Math.round(seconds*60);i++)drive.frame(renderer,1/60,16/9)
+}
+
+test('drive, pause, reset and return to garage for all 12 selections',()=>{
+  for (const [i,model] of cars.entries()) {
+    const car = new T.Group()
+    garage.add(car)
+    left=false
+    drive.start(i,{car,height:1.25})
+    frame()
+    assert.equal(label('carName'),model.name)
+    assert.equal(label('distance'),'0')
+    assert.equal(label('prompt'),'Time trial')
+    assert.ok(scene.getObjectById(car.id))
+    const nose=car.localToWorld(new T.Vector3(0,0,2.2))
+    assert.ok(Math.abs(nose.z-(TRIAL_START_Z+2.2))<1e-6)
+    assert.equal(scene,circuit.scene)
+    assert.equal(label('trackLength'),'6000')
+    for(const corner of [[1,0,-2.2],[-1,1.25,2.2]]) {
+      const p=car.localToWorld(new T.Vector3(...corner)).project(camera)
+      assert.ok(Math.abs(p.x)<0.9 && Math.abs(p.y)<0.8)
+    }
+    key('ArrowUp')
+    key('ArrowLeft')
+    frame(1)
+    assert.ok(+label('speed')>0)
+    assert.ok(car.parent.position.x>0)
+    key('Escape')
+    const elapsed=label('clock')
+    frame(1)
+    assert.equal(label('clock'),elapsed)
+    assert.equal(label('prompt'),'Paused')
+    key('Escape')
+    key('KeyR')
+    frame()
+    assert.equal(label('clock'),'0.000')
+    key('KeyG')
+    assert.ok(left)
+    assert.equal(car.parent,garage)
+    garage.remove(car)
+  }
+})
+
+test('short taps and chase camera stay consistent at 30, 60 and 120 fps',()=>{
+  const car=new T.Group()
+  drive.start(0,{car,height:1.25})
+  function sample(fps) {
+    const tick=seconds=>{
+      for(let i=0;i<Math.round(seconds*fps);i++)drive.frame(renderer,1/fps,16/9)
+    }
+    const pose=()=>[car.parent.position.x,car.parent.rotation.y,car.parent.rotation.z,
+      camera.position.x,...camera.quaternion.toArray()]
+    key('KeyR')
+    key('KeyW')
+    tick(3)
+    key('ArrowRight')
+    key('ArrowRight','keyup')
+    tick(0.1)
+    const tap=pose()
+    assert.ok(tap[0]<0 && tap[1]<0)
+    key('KeyA')
+    tick(0.3)
+    const turn=pose()
+    assert.ok(turn[0]>turn[3] && turn[1]>0)
+    key('Escape')
+    tick(0.3)
+    assert.deepEqual(pose(),turn)
+    key('Escape')
+    tick(1)
+    assert.ok(Math.abs(camera.position.x-(car.parent.position.x-Math.sin(car.parent.rotation.y)*7.1))<0.08)
+    return [tap,turn,pose()]
+  }
+  const reference=sample(60)
+  assert.deepEqual(sample(30),reference)
+  assert.deepEqual(sample(120),reference)
+  key('KeyG')
+  garage.remove(car)
+})
+
+test('the raised bridge deck agrees with the height used for cars',()=>{
+  const scene=new T.Scene()
+  buildCircuitScenery(scene)
+  scene.updateMatrixWorld(true)
+  assert.ok(scene.getObjectByName('Reservoir'))
+  assert.ok(scene.children.some(object=>object.isInstancedMesh && object.count>200))
+  const ray=new T.Raycaster()
+  const down=new T.Vector3(0,-1,0)
+  for (const offset of [-BRIDGE_HALF_LENGTH+1,-20,-11,0,11,20,BRIDGE_HALF_LENGTH-1]) {
+    const x=BRIDGE_CENTER_X+offset
+    ray.set(new T.Vector3(x,8,BRIDGE_Z+4),down)
+    const deck=ray.intersectObjects(scene.children).find(hit=>hit.object.receiveShadow)
+    assert.ok(deck)
+    assert.ok(Math.abs(deck.point.y-roadHeight(x,BRIDGE_Z+4))<0.015)
+  }
+  assert.equal(roadHeight(BRIDGE_CENTER_X,BRIDGE_Z),BRIDGE_HEIGHT)
+  assert.equal(roadHeight(BRIDGE_CENTER_X+BRIDGE_HALF_LENGTH,BRIDGE_Z),0)
+})
+
+test('winter asphalt and centered chase view clear the entire driving line',()=>{
+  const scene=new T.Scene()
+  buildCircuitScenery(scene)
+  scene.updateMatrixWorld(true)
+  const road=scene.getObjectByName('Circuit asphalt')
+  const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+  const view=new T.PerspectiveCamera(53,16/9,0.1,1200)
+  const sight=new T.Vector3(),target=new T.Vector3()
+  for(let m=0;m<TRIAL_LENGTH;m+=0.5) for(const offset of [-9.3,0,9.3]) {
+    const {x,z,tangentX,tangentZ}=circuitPoint(m,offset)
+    const y=roadHeight(x,z)
+    ray.ray.origin.set(x,10,z)
+    const hit=ray.intersectObject(road)[0]
+    assert.ok(hit && Math.abs(hit.point.y-y)<0.01,'road at '+m+' m')
+    placeChaseCamera(view,x,z,Math.atan2(tangentX,tangentZ),0.45,1.25)
+    target.set(x,y+0.72,z)
+    for(let i=0;i<=20;i++){
+      sight.copy(view.position).lerp(target,i/20)
+      assert.ok(sight.y>roadHeight(sight.x,sight.z)+0.5,'view at '+m+' m')
+    }
+  }
+})
+
+test('winter textures are included in the offline game',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const html=await readFile('Velocity X Garage.html','utf8')
+  for(const file of ['alps.jpg','spruce.png','tarmac.jpg']) {
+    const data=await readFile('src/trial-assets/Textures/'+file,'base64')
+    assert.ok(html.includes(data),file)
+  }
+})
+
+test('the physical centreline closes at 6 km and agrees with the lap timer',()=>{
+  assert.equal(TRIAL_LENGTH,6000)
+  let distance=0
+  for(let m=0;m<TRIAL_LENGTH;m+=0.5) {
+    const a=circuitPoint(m),b=circuitPoint(m+0.5)
+    distance+=Math.hypot(b.x-a.x,b.z-a.z)
+    const sample=circuitPoint(m,8)
+    const projection=projectOntoTrial(sample.x,sample.z)
+    assert.ok(Math.abs(projection.meters-m)<1e-6)
+    assert.ok(Math.abs(projection.distanceSquared-64)<1e-6)
+  }
+  assert.ok(Math.abs(distance-TRIAL_LENGTH)<0.01)
+})
+
+test('corner assist uses radius, grip and available braking distance',()=>{
+  const car=newRun('bmw-m4')
+  const apex=FIRST_BEND.start+FIRST_BEND.size/2
+  const speed=assistedSpeed(apex,car)
+  assert.ok(Math.abs(speed**2/FIRST_BEND.radius-15.6*car.handling)<1e-6)
+  assert.ok(assistedSpeed(apex,newRun('porsche-911-gt3-rs'))>speed)
+  const before=assistedSpeed(FIRST_BEND.start-40,car)
+  assert.ok(Math.abs(before**2-speed**2-2*car.braking*0.72*40)<1e-6)
+  const speeds=new Set()
+  for(let m=0;m<TRIAL_LENGTH;m++) {
+    const a=circuitPoint(m),b=circuitPoint(m+1)
+    if(Math.abs(a.tangentX-b.tangentX)+Math.abs(a.tangentZ-b.tangentZ)>0.006)
+      speeds.add(Math.round(assistedSpeed(m,car)*3.6))
+  }
+  assert.ok(speeds.size>=6 && Math.min(...speeds)>110)
+})
+
+test('holding a turn key through the opening bend maintains racing speed',()=>{
+  const run=newRun('bugatti-chiron')
+  const trial=newTrialRun()
+  run.distance=TRIAL_START_Z
+  let peak=0,minimum=Infinity
+  for(let i=0;i<1800 && trial.progress<FIRST_BEND.start+FIRST_BEND.size;i++){
+    const turning=trial.progress>=FIRST_BEND.start
+    advanceTrial(run,trial,{throttle:true,brake:false,steer:turning?-1:0,handbrake:false})
+    peak=Math.max(peak,run.speed)
+    if (turning) minimum=Math.min(minimum,run.speed)
+    assert.ok(projectOntoTrial(run.x,run.distance).distanceSquared<4)
+  }
+  assert.ok(trial.progress>=FIRST_BEND.start+FIRST_BEND.size)
+  assert.ok(peak>minimum+1 && minimum*3.6>145)
+})
+
+test('circuit steering builds into a tight turn and settles smoothly on release',()=>{
+  const inputs={throttle:false,brake:false,steer:0,handbrake:false}
+  for(const direction of [-1,1]){
+    const run=newRun('bmw-m4')
+    const trial=newTrialRun()
+    run.distance=TRIAL_START_Z
+    run.speed=50/3.6
+    for(let i=0;i<30;i++){
+      const yaw=run.yaw
+      advanceTrial(run,trial,{...inputs,steer:direction})
+      const turn=direction*(run.yaw-yaw)
+      assert.ok(turn>0 && turn<0.016)
+    }
+    assert.ok(direction*run.yaw>0.26 && direction*run.yaw<0.30)
+    const turnRate=direction*run.yawRate
+    advanceTrial(run,trial,inputs)
+    assert.ok(direction*run.yawRate<turnRate && direction*run.yawRate>turnRate*0.85)
+    for(let i=0;i<59;i++)advanceTrial(run,trial,inputs)
+    assert.ok(Math.abs(run.yawRate)<0.001)
+    assert.ok(Math.abs(run.yaw-run.heading)<0.001)
+  }
+})
+
+test('real car grid, countdown, wheel animation, restart and cleanup', async()=>{
+  const {loader,draco}=await import('./load.mjs')
+  const {fitCar}=await import('../src/car-fit.ts')
+  const {readFile}=await import('node:fs/promises')
+  const loaded=[],released=[]
+  async function loadCar(index) {
+    const {id,yaw}=cars[index]
+    const bytes=await readFile('public/models/cars/'+id+'.glb')
+    const {scene:root}=await loader.parseAsync(new Uint8Array(bytes).buffer,'')
+    const model=fitCar(root,yaw,id)
+    loaded.push(model.car)
+    return model
+  }
+  try {
+    const model=await loadCar(0)
+    garage.add(model.car)
+    await drive.start(0,model,{loadCar,release:car=>released.push(car)})
+    frame()
+    assert.equal(loaded.length,6)
+    assert.ok(loaded.every(car=>scene.getObjectById(car.id) && car.parent.visible))
+    assert.equal(label('position'),'6th / 6')
+    const dots=fields.get('mapRivals').children
+    const close=fields.get('nearRivals').children
+    const player=fields.get('mapPlayer')
+    assert.equal(dots.length,5)
+    assert.equal(close.length,5)
+    assert.equal(fields.get('nearby').hidden,false)
+    assert.equal(new Set(close.map(node=>node.attributes.transform)).size,5)
+    const start=markerPosition(player)
+    assert.deepEqual(start,mapPoint(0,-16))
+    const checkGrid=()=>{
+      for(const [i,car] of loaded.entries()){
+        const {x,z}=car.parent.position
+        assert.deepEqual(markerPosition(i?dots[i-1]:player),mapPoint(x,z))
+      }
+    }
+    checkGrid()
+    key('KeyW')
+    frame(.5)
+    assert.equal(label('prompt'),'3')
+    key('Escape')
+    frame(4)
+    assert.equal(label('prompt'),'Paused')
+    key('Escape')
+    key('KeyW')
+    frame(1)
+    assert.equal(label('prompt'),'2')
+    assert.equal(label('distance'),'0')
+    frame(2)
+    assert.equal(label('prompt'),'GO!')
+    frame(2)
+    checkGrid()
+    assert.notDeepEqual(markerPosition(player),start)
+    const moving=dots.map(markerPosition)
+    key('Escape')
+    frame(.5)
+    assert.deepEqual(dots.map(markerPosition),moving)
+    key('Escape')
+    assert.ok(model.wheels.every(wheel=>Math.abs(wheel.axle.rotation.x)>0))
+    const x=model.car.parent.position.x
+    key('KeyA')
+    key('KeyA','keyup')
+    frame(.1)
+    assert.ok(model.car.parent.position.x>x)
+    assert.ok(model.wheels.filter(wheel=>wheel.front).every(wheel=>wheel.pivot.rotation.y>0))
+    key('KeyR')
+    frame()
+    assert.equal(label('position'),'6th / 6')
+    assert.equal(label('prompt'),'Alpine Circuit')
+    assert.deepEqual(markerPosition(player),start)
+    checkGrid()
+    key('KeyG')
+    assert.equal(released.length,5)
+    assert.ok(released.every(car=>!scene.getObjectById(car.id)))
+    assert.equal(model.car.parent,garage)
+    drive.start(0,model)
+    frame()
+    assert.equal(dots.length,0)
+    assert.equal(close.length,0)
+    assert.ok(fields.get('nearby').hidden)
+    key('KeyG')
+    garage.remove(model.car)
+  } finally {draco.dispose()}
+})
+
+test('switching back during loading releases late models and keeps solo usable',async()=>{
+  const car=new T.Group(),model={car,height:1.25}
+  const released=[]
+  const pending=drive.start(1,model,{
+    loadCar:async()=>({car:new T.Group(),height:1.25}),
+    release:c=>released.push(c)
+  })
+  key('KeyG')
+  drive.start(1,model)
+  await pending
+  frame()
+  assert.equal(released.length,1)
+  assert.ok(fields.get('position').hidden)
+  assert.equal(label('prompt'),'Time trial')
+  key('KeyG')
+})
+
+test('Space activates tyre marks, smoke and points, with pause and restart',()=>{
+  const car=new T.Group()
+  drive.start(0,{car,height:1.25})
+  key('KeyW')
+  frame(1.5)
+  key('Space')
+  key('KeyD')
+  frame(0.45)
+  const marks=scene.getObjectByName('Rear tyre marks')
+  const smoke=scene.getObjectByName('Tyre smoke')
+  const points=+label('driftPoints')
+  assert.ok(points>0 && !fields.get('drift').hidden)
+  assert.ok(marks.visible && marks.geometry.drawRange.count>12)
+  assert.ok(smoke.visible && smoke.geometry.drawRange.count>2)
+  const time=smoke.material.uniforms.clock.value
+  key('Escape')
+  frame(1)
+  assert.equal(smoke.material.uniforms.clock.value,time)
+  assert.equal(+label('driftPoints'),points)
+  key('Escape')
+  frame(1.1)
+  assert.ok(!smoke.visible && marks.visible)
+  assert.ok(+label('driftPoints')>=points)
+  key('KeyR')
+  frame()
+  assert.ok(!marks.visible && !smoke.visible)
+  assert.equal(+label('driftPoints'),0)
+  assert.ok(fields.get('drift').hidden)
+  key('KeyG')
+  garage.remove(car)
+})
+
+test('the 1 km tunnel covers the full straight between portals and clears every lane',()=>{
+  const scene=new T.Scene()
+  alpineTunnel(scene)
+  scene.updateMatrixWorld(true)
+  const lining=scene.getObjectByName('Tunnel lining')
+  const bounds=new T.Box3().setFromObject(lining)
+  assert.equal(TUNNEL_LENGTH,1000)
+  assert.ok(Math.abs(bounds.max.z-TUNNEL_ENTRY_Z)<1e-6)
+  assert.ok(Math.abs(bounds.min.z-TUNNEL_EXIT_Z)<1e-6)
+  assert.equal(tunnelCover(TUNNEL_X,TUNNEL_ENTRY_Z+10),0)
+  assert.equal(tunnelCover(TUNNEL_X,TUNNEL_EXIT_Z-10),0)
+  assert.equal(tunnelCover(0,0),0)
+  const up=new T.Raycaster(new T.Vector3(),new T.Vector3(0,1,0))
+  for(let m=0;m<=TUNNEL_LENGTH;m+=5){
+    const {x,z}=circuitPoint(TUNNEL_START+m)
+    assert.equal(x,TUNNEL_X)
+    assert.ok(Math.abs(z-(TUNNEL_ENTRY_Z-m))<1e-6)
+    if(m>25 && m<975)assert.equal(tunnelCover(x,z),1)
+    if(m===0 || m===1000)continue
+    for(const offset of [-10,0,10]){
+      up.ray.origin.set(x+offset,0,z)
+      const roof=up.intersectObject(lining)[0]
+      assert.ok(roof && roof.distance>6)
+    }
+  }
+  for(const offset of [-10.5,0,10.5]){
+    const through=new T.Raycaster(new T.Vector3(TUNNEL_X+offset,4.9,TUNNEL_ENTRY_Z+1),new T.Vector3(0,0,-1))
+    assert.equal(through.intersectObjects(scene.children).length,0)
+  }
+})
+
+test('mirror camera aligns the car with the road through turns and camera roll',()=>{
+  const eye=new T.PerspectiveCamera(59,1.7,0.1,1200)
+  const mirror=new T.PerspectiveCamera()
+  for(const m of [-4,275,2240,5100]){
+    const {x,z,tangentX,tangentZ}=circuitPoint(m)
+    placeChaseCamera(eye,x,z,Math.atan2(tangentX,tangentZ),0.35,1.25)
+    eye.rotateZ(0.08)
+    mirrorView(eye,mirror)
+    eye.updateMatrixWorld()
+    mirror.updateMatrixWorld()
+    const bumper=new T.Vector3(x-2*tangentX,0.71,z-2*tangentZ)
+    const reflected=bumper.clone().project(mirror)
+    const image=bumper.clone()
+    image.y*=-1
+    image.project(eye)
+    assert.ok(Math.abs(image.x-reflected.x)<1e-6)
+    assert.ok(Math.abs(image.y+reflected.y)<1e-6)
+    assert.ok(Math.abs(image.y)<1)
+  }
+})
+
+test('wet pass isolates cars, restores renderer state and keeps contact shadows inside',()=>{
+  const {material,update}=winterPavement(new T.Texture())
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+  material.onBeforeCompile(shader)
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera()
+  const car=new T.Group(), wheel=new T.Mesh()
+  car.add(wheel)
+  reflectVehicle(car)
+  car.position.set(1,0,-4)
+  car.rotation.y=Math.PI/2
+  const road=new T.Mesh(new T.PlaneGeometry(),material)
+  scene.add(car,road)
+  let target=null,passes=0,alpha=0.4
+  const renderer={
+    shadowMap:{autoUpdate:true},
+    getClearColor:c=>c.set(0x123456),getClearAlpha:()=>alpha,
+    setClearColor:(_,a)=>{alpha=a},
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    render(s,c){
+      passes++
+      assert.ok(target.isWebGLRenderTarget)
+      assert.equal(s,scene)
+      assert.equal(c.layers.test(road.layers),false)
+      assert.equal(c.layers.test(wheel.layers),true)
+    }
+  }
+  update(renderer,scene,camera,[car])
+  assert.equal(target,null)
+  assert.equal(alpha,0.4)
+  assert.ok(renderer.shadowMap.autoUpdate)
+  assert.equal(shader.uniforms.hasImage.value,1)
+  assert.deepEqual(shader.uniforms.vehiclePose.value[0].toArray().slice(0,3),[1,-4,1])
+  camera.position.set(TUNNEL_X,2,TUNNEL_ENTRY_Z-60)
+  car.position.copy(camera.position)
+  update(renderer,scene,camera,[car])
+  assert.equal(passes,1)
+  assert.equal(shader.uniforms.hasImage.value,0)
+  assert.equal(shader.uniforms.vehiclePose.value[0].x,TUNNEL_X)
+  material.dispose()
+})
+
+test('minimap matches world positions along the circuit, through the tunnel and across the finish',()=>{
+  const update=createMinimap()
+  const player=newRun(cars[0].id)
+  const other=newRun(cars[1].id)
+  const rivals=[{run:other}]
+  const line=markerPosition(fields.get('mapLine'))
+  assert.deepEqual(line,mapPoint(0,0))
+  const route=fields.get('mapRoute').attributes.d
+  const tunnel=fields.get('mapTunnel').attributes.d
+  const entry=mapPoint(TUNNEL_X,TUNNEL_ENTRY_Z)
+  const exit=mapPoint(TUNNEL_X,TUNNEL_EXIT_Z)
+  assert.equal(tunnel,'M'+entry.x+','+entry.y+'L'+exit.x+','+exit.y)
+  assert.ok(exit.y>entry.y)
+  const pixelsPerMetre=(exit.y-entry.y)/TUNNEL_LENGTH
+  for(let s=-4;s<=TRIAL_LENGTH+4;s+=4){
+    const a=circuitPoint(s),b=circuitPoint(s+5,4.4)
+    player.x=a.x
+    player.distance=a.z
+    player.yaw=Math.atan2(a.tangentX,a.tangentZ)
+    other.x=b.x
+    other.distance=b.z
+    update(player,rivals)
+    const p=markerPosition(fields.get('mapPlayer'))
+    const r=markerPosition(fields.get('mapRivals').children[0])
+    assert.ok(route.includes(p.x+','+p.y))
+    assert.ok(p.x>=14 && p.x<=118 && p.y>=14 && p.y<=200)
+    assert.ok(Math.abs((line.x-r.x)/pixelsPerMetre-b.x)<1e-8)
+    assert.ok(Math.abs((line.y-r.y)/pixelsPerMetre-b.z)<1e-8)
+    const close=markerPosition(fields.get('nearRivals').children[0])
+    assert.ok(close.x<0 && close.y<0)
+    assert.ok(Math.abs(Math.hypot(close.x,close.y)/2.5-Math.hypot(b.x-a.x,b.z-a.z))<1e-8)
+  }
+  other.distance=player.distance+100
+  update(player,rivals)
+  assert.ok(fields.get('nearby').hidden)
+  assert.equal(fields.get('mapRivals').children.length,1)
+  update(player)
+  assert.equal(fields.get('mapRivals').children.length,0)
+})
+
+test('every canister matches its road position, colour, charge and boost duration',()=>{
+  const rates={yellow:[30,1.8],blue:[50,3],red:[75,4.5]}
+  const gas={throttle:true,brake:false,steer:0,handbrake:false}
+  assert.equal(NITRO_TICKS*STEP,6)
+  assert.deepEqual(new Set(pickups.map(p=>p.kind)),new Set(Object.keys(rates)))
+  for(const p of pickups){
+    const run=newRun(cars[0].id)
+    const taken=new Set()
+    const [percent,seconds]=rates[p.kind]
+    run.started=true
+    run.yaw=Math.atan2(p.tangentX,p.tangentZ)
+    run.x=p.x+3*p.tangentZ
+    run.distance=p.z-3*p.tangentX
+    assert.equal(collectNitro(run,p.metres,taken),undefined)
+    run.x=p.x
+    run.distance=p.z
+    assert.ok(Math.abs(projectOntoTrial(p.x,p.z).meters-p.metres)<1e-6)
+    assert.equal(collectNitro(run,p.metres,taken).percent,percent)
+    assert.equal(collectNitro(run,p.metres,taken),undefined)
+    assert.equal(100*run.nitroTicks/NITRO_TICKS,percent)
+    const plain={...run}
+    activateNitro(run)
+    for(let i=0;i<Math.round(seconds/STEP);i++){
+      assert.ok(run.boosting)
+      updateSpeed(run,gas,false)
+      updateSpeed(plain,gas,false)
+    }
+    assert.ok(run.speed>plain.speed+10)
+    assert.equal(run.nitroTicks,0)
+    assert.equal(run.boosting,false)
+    activateNitro(run)
+    assert.equal(run.boosting,false)
+  }
+})
+
+test('nitro stacks up to 100%, refills during boost and stops on braking or finish',()=>{
+  const run=newRun(cars[0].id),taken=new Set()
+  const coast={throttle:false,brake:false,steer:0,handbrake:false}
+  run.started=true
+  function collect(i){
+    const p=pickups[i]
+    run.x=p.x
+    run.distance=p.z
+    return collectNitro(run,p.metres,taken)
+  }
+  collect(0)
+  collect(1)
+  assert.equal(run.nitroTicks,NITRO_TICKS*0.8)
+  activateNitro(run)
+  updateSpeed(run,coast,false)
+  assert.ok(run.speed>0)
+  collect(2)
+  assert.equal(run.nitroTicks,NITRO_TICKS)
+  assert.ok(run.boosting)
+  for(const stop of ['brake','handbrake']){
+    activateNitro(run)
+    updateSpeed(run,{...coast,[stop]:true},false)
+    assert.equal(run.boosting,false)
+    assert.equal(run.nitroTicks,NITRO_TICKS)
+  }
+  run.speed=-1
+  activateNitro(run)
+  assert.equal(run.boosting,false)
+  run.x=0
+  run.distance=-0.01
+  run.speed=40
+  activateNitro(run)
+  advanceTrial(run,newTrialRun(TRIAL_LENGTH-0.01),coast)
+  assert.ok(run.result && !run.boosting)
+  activateNitro(run)
+  assert.equal(run.boosting,false)
+})
+
+test('one N tap drains charge in real time, with pause, jets and restart in both modes',async()=>{
+  for(const race of [false,true]){
+    const model={car:new T.Group(),height:1.25}
+    const grid={loadCar:async()=>({car:new T.Group(),height:1.3}),release(){}}
+    await drive.start(0,model,race?grid:undefined)
+    key('KeyN')
+    key('KeyN','keyup')
+    key('KeyW')
+    if(race){
+      frame(2)
+      assert.equal(label('nitroPercent'),'0%')
+      frame(1)
+    }
+    frame(race?3.75:3.5)
+    const jets=scene.getObjectByName('Nitro jets')
+    const yellow=scene.getObjectByName('Nitro yellow 50m')
+    assert.ok(!jets.visible && !yellow.visible)
+    assert.equal(label('nitroPercent'),'30%')
+    assert.equal(label('nitroGain'),'+30%')
+    assert.equal(fields.get('nitroFill').style.transform,'scaleX(0.3)')
+    key('KeyN')
+    key('KeyN','keyup')
+    frame(0.6)
+    assert.ok(jets.visible)
+    const uniforms=jets.children[0].material.uniforms
+    const animationTime=uniforms.time.value
+    assert.ok(uniforms.power.value>0.95)
+    assert.equal(label('nitroStatus'),'BOOST')
+    assert.equal(label('nitroPercent'),'20%')
+    key('Escape')
+    frame(1)
+    assert.equal(uniforms.time.value,animationTime)
+    assert.equal(label('nitroPercent'),'20%')
+    key('Escape')
+    frame(1.15)
+    assert.ok(uniforms.power.value>0 && uniforms.power.value<0.5)
+    frame(0.05)
+    assert.equal(label('nitroPercent'),'0%')
+    assert.ok(!jets.visible)
+    key('KeyW')
+    frame(0.4)
+    assert.equal(label('nitroPercent'),'50%')
+    key('KeyR')
+    frame()
+    assert.ok(yellow.visible && !jets.visible)
+    assert.equal(label('nitroPercent'),'0%')
+    key('KeyG')
+    garage.remove(model.car)
+  }
+})
+
+test('nitro input, movement and remaining charge agree at 30, 60 and 120 fps',()=>{
+  const model={car:new T.Group(),height:1.25}
+  drive.start(0,model)
+  function sample(fps){
+    const tick=seconds=>{
+      for(let i=0;i<fps*seconds;i++) drive.frame(renderer,1/fps,16/9)
+    }
+    key('KeyR')
+    key('KeyW')
+    tick(3.5)
+    key('KeyN')
+    key('KeyN','keyup')
+    tick(1)
+    assert.equal(label('nitroStatus'),'BOOST')
+    const sample=[model.car.parent.position.z,label('speed'),label('nitroPercent'),camera.fov]
+    key('KeyS')
+    tick(.2)
+    assert.equal(label('nitroStatus'),'NITRO')
+    assert.equal(label('nitroPercent'),sample[2])
+    return sample
+  }
+  const reference=sample(60)
+  assert.deepEqual(sample(30),reference)
+  assert.deepEqual(sample(120),reference)
+  key('KeyG')
+  garage.remove(model.car)
+})
+
+test('exhaust follows each fitted car through turns, pitch, roll, camera changes and reset',()=>{
+  const scene=new T.Scene(),rig=new T.Group()
+  const fire=exhaustFlames(scene,new T.Texture())
+  const jets=scene.getObjectByName('Nitro jets')
+  const lights=scene.children.filter(part=>part.isPointLight)
+  const counts=[2,4,1,4,2,4,4,1,1,2,2,4]
+  rig.position.set(-440,4.8,-240)
+  rig.rotation.set(-0.13,2.72,0.025,'YXZ')
+  for(const [i,{id}] of cars.entries()){
+    fire.reset(id)
+    assert.ok(!jets.visible && lights.every(light=>light.intensity===0))
+    fire.draw(rig,1.6,50,1,false)
+    scene.updateMatrixWorld(true)
+    const flames=jets.children.filter(mesh=>mesh.visible)
+    assert.equal(flames.length,counts[i],id)
+    assert.equal(new Set(flames.map(f=>f.material.uniforms.phase.value)).size,flames.length)
+    assert.equal(lights.filter(light=>light.intensity>0).length,Math.min(2,flames.length))
+    for(const [j,flame] of flames.entries()){
+      const [x,y,z]=outlets[id][j]
+      const at=rig.localToWorld(new T.Vector3(x,y,z))
+      assert.ok(flame.getWorldPosition(new T.Vector3()).distanceTo(at)<1e-6,id)
+      assert.ok(flame.material.isShaderMaterial && flame.material.uniforms.noiseField.value.isData3DTexture)
+      assert.ok(flame.layers.isEnabled(reflectionLayer))
+    }
+    fire.draw(rig,1.7,55,1,true)
+    assert.equal(jets.visible,false)
+    fire.draw(rig,1.8,60,1,false)
+    assert.equal(jets.visible,true)
+    fire.draw(rig,1.9,62,0,false)
+    assert.ok(!jets.visible && lights.every(light=>light.intensity===0))
+  }
+})
+
+test('headlights toggle independently of brake lights, including after switching cars',()=>{
+  for(const [index] of cars.entries()){
+    const model={car:new T.Group(),height:1.25}
+    drive.start(index,model)
+    frame()
+    const rig=model.car.parent
+    const front=rig.getObjectByName('Headlights')
+    const rear=rig.getObjectByName('Brake lights')
+    const glow=rear.children.find(part=>part.isSprite).material
+    const spots=rig.getObjectsByProperty('isSpotLight',true)
+    assert.equal(spots.length,2)
+    assert.ok(front.visible && spots.every(light=>light.intensity>0))
+    assert.ok(rear.layers.isEnabled(reflectionLayer))
+    key('KeyH')
+    frame()
+    assert.equal(label('lampLabel'),'Lights off')
+    assert.ok(!front.visible && spots.every(light=>light.intensity===0))
+    key('KeyW')
+    frame(1)
+    key('KeyW','keyup')
+    key('KeyS')
+    frame(.1)
+    assert.ok(rig.userData.braking && glow.opacity===1 && !front.visible)
+    key('KeyS','keyup')
+    frame()
+    assert.ok(!rig.userData.braking && glow.opacity===0)
+    key('KeyG')
+    assert.equal(rig.getObjectByName('Vehicle lights'),undefined)
+    garage.remove(model.car)
+  }
+})
+
+test('career and drift finish screens settle once, retain personal bests and reset on retry',async()=>{
+  const {alpine}=await import('../src/trial-route.ts')
+  const {progress}=await import('../src/progress.ts')
+  const car=new T.Group()
+  const model={car,height:1.25}
+  const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
+  const index=cars.findIndex(c=>c.id==='bmw-m4')
+  const finish=fields.get('finish')
+  function lap(drift,racing=false){
+    key('KeyW')
+    let previous=0
+    let rivalBoost=false
+    for(let i=0;i<210*60 && finish.hidden;i++){
+      const m=+label('distance')
+      const turn=alpine.bends.find(b=>m>=b.start && m<b.start+b.size)?.turn??0
+      if(racing && !turn && label('nitroStatus')!=='BOOST' && label('nitroPercent')!=='0%'){
+        key('KeyN')
+        key('KeyN','keyup')
+      }
+      if(previous!==turn){
+        if(previous)key(previous>0?'KeyA':'KeyD','keyup')
+        if(turn)key(turn>0?'KeyA':'KeyD')
+        if(drift)key('Space',turn?'keydown':'keyup')
+        previous=turn
+      }
+      frame()
+      if(racing && !rivalBoost)rivalBoost=scene.children.some(o=>o.name==='Rival nitro jets' && o.visible)
+    }
+    if(racing)assert.ok(rivalBoost)
+    else assert.ok(!scene.children.some(o=>o.name==='Rival nitro jets' && o.visible))
+    assert.equal(finish.hidden,false)
+    frame(1)
+    assert.equal(camera.aspect,16/9)
+  }
+  await drive.start(index,model,grid,true,{stage:0})
+  lap(false,true)
+  assert.equal(label('resultTitle'),'Event cleared')
+  assert.equal(progress.credits,2000)
+  fields.get('continueEvent').onclick()
+  drive.start(index,model,undefined,true,{stage:1,target:2500})
+  assert.equal(label('prompt'),'Drift Rush')
+  lap(true)
+  assert.equal(label('resultTitle'),'Gold medal')
+  assert.match(label('resultReward'),/New personal best/)
+  assert.equal(progress.credits,5000)
+  assert.equal(progress.cleared,2)
+  const best=label('best')
+  key('KeyR')
+  frame()
+  assert.equal(label('combo'),'×1')
+  assert.equal(label('driftPoints'),'0')
+  assert.equal(label('best'),best)
+  assert.equal(finish.hidden,true)
+  key('KeyG')
+  drive.start(index,model,undefined,true,{target:5000})
+  lap(false)
+  assert.equal(label('resultTitle'),'Target missed')
+  assert.equal(label('best'),best)
+  assert.equal(label('continueLabel'),'Drift Rush')
+  assert.equal(progress.credits,5000)
+  fields.get('exitEvent').onclick()
+  garage.remove(car)
+})

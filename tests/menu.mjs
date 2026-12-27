@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {test} from 'node:test'
+import {progress,starter} from '../src/progress.ts'
+import {createMenu} from '../src/menu.ts'
+
+function node(){
+  return {
+    dataset:{},attributes:{},children:[],style:{},
+    focus(){},setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},
+    append(child){this.children.push(child)},replaceChildren(){this.children=[]},
+    showModal(){this.open=true},close(){this.open=false}
+  }
+}
+
+test('the offline menu navigates all pages and keeps previews separate from playable modes',()=>{
+  const source=readFileSync('Velocity X Garage.html','utf8')
+  const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
+  const fields=new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>[m[1],node()]))
+  const buttons=Array.from(html.matchAll(/<button[^>]*data-(go|play)="(\w+)"/g),m=>{
+    const b=node()
+    b.dataset[m[1]]=m[2]
+    return b
+  })
+  const targets=buttons.filter(b=>b.dataset.go)
+  const events=buttons.filter(b=>b.dataset.play)
+  const maps=Array.from(html.matchAll(/<button data-map="([^"]+)" data-region="([^"]+)" data-detail="([^"]+)">([^<]+)<\/button>/g),([,map,region,detail,textContent])=>{
+    return {...node(),dataset:{map,region,detail},textContent}
+  })
+  assert.deepEqual(maps.map(b=>b.dataset.map),['alpine','new-york','tokyo','london','paris','dubai','rio'])
+  const css=source.slice(source.indexOf('<style>'),source.indexOf('</style>'))
+  for(const {dataset:{map}} of maps){
+    const path=map==='alpine'?'src/trial-assets/Textures/alps.jpg':'src/map-previews/'+map+'.jpg'
+    assert.ok(css.includes(readFileSync(path,'base64')),map+' must be embedded in the offline menu')
+  }
+  assert.deepEqual(events.map(b=>b.dataset.play),['race','trial','race','trial'])
+  const tabs=targets.slice(1,4)
+  const labels=[node(),node()]
+  const body={dataset:{page:'home'},classList:{contains:()=>false}}
+  const query={'[data-go]':targets,'.tabs button':tabs,'[data-play]':events,'[data-car]':labels,'.mapGrid button':maps}
+  globalThis.document={body,createElement:node,getElementById:id=>fields.get(id),querySelectorAll:s=>query[s],querySelector:node}
+  let key
+  globalThis.window={scrollTo(){},addEventListener:(type,handler)=>{if(type==='keydown')key=handler}}
+  const esc=()=>key({key:'Escape',preventDefault(){}})
+  const menu=createMenu()
+  const launches=[]
+  menu.onStart=(race,city,challenge)=>launches.push(challenge?[race,city,challenge]:[race,city])
+  const start=fields.get('startEvent')
+  const go=page=>targets.find(b=>b.dataset.go===page).onclick()
+  menu.ready(false)
+  assert.ok(events.every(b=>b.disabled))
+  menu.ready(true)
+  assert.ok(events.every(b=>!b.disabled))
+  for(const button of events.slice(0,2)){
+    button.onclick()
+    assert.equal(menu.page,'maps')
+    fields.get('mapBack').onclick()
+    assert.equal(menu.page,'home')
+  }
+  menu.setCar('Test car')
+  go('garage')
+  assert.equal(body.dataset.page,'garage')
+  go('modes')
+  assert.ok(!menu.inStudio && !fields.get('modes').hidden)
+  assert.ok(labels.every(l=>l.textContent==='Test car'))
+  for(const button of events.slice(2)){
+    const race=button.dataset.play==='race'
+    button.onclick()
+    assert.equal(menu.page,'maps')
+    assert.equal(fields.get('mapMode').textContent,race?'Quick Play':'Time Trial')
+    assert.equal(fields.get('mapPoster').dataset.map,'alpine')
+    assert.ok(!start.hidden && !start.disabled)
+    const before=launches.length
+    maps[1].onclick()
+    assert.equal(fields.get('mapPoster').dataset.map,'new-york')
+    assert.ok(!start.hidden && !start.disabled)
+    start.onclick()
+    assert.deepEqual(launches.at(-1),[race,true])
+    for(const city of maps.slice(2)){
+      city.onclick()
+      assert.equal(fields.get('mapPoster').dataset.map,city.dataset.map)
+      assert.equal(fields.get('mapName').textContent,city.textContent)
+      assert.equal(fields.get('mapRegion').textContent,city.dataset.region)
+      assert.deepEqual(maps.filter(m=>m.attributes['aria-pressed']==='true'),[city])
+      assert.ok(start.hidden && start.disabled)
+      start.onclick()
+    }
+    maps[0].onclick()
+    menu.ready(false)
+    start.onclick()
+    assert.equal(launches.length,before+1)
+    menu.ready(true)
+    start.onclick()
+    assert.equal(launches.length,before+2)
+    assert.deepEqual(launches.at(-1),[race,false])
+    esc()
+    assert.equal(menu.page,'modes')
+  }
+  for(const id of ['multiplayer','elimination','speed','drift']){
+    go(id)
+    assert.equal(menu.page,id)
+    assert.ok(fields.get('modes').hidden && !fields.get('preview').hidden)
+    const choices=fields.get('options').children
+    assert.equal(choices.length,4)
+    for(const [i,choice] of choices.entries()){
+      choice.onclick()
+      assert.equal(choice.attributes['aria-pressed'],'true')
+      assert.equal(fields.get('summaryTitle').textContent,choice.textContent)
+      if(id==='drift'){
+        const target=[30000,35000,45000,55000][i]
+        const format=n=>n.toLocaleString('en-US')
+        assert.equal(choice.textContent,format(target)+' points')
+        assert.equal(fields.get('summaryText').textContent,
+          'Bronze '+format(target)+'  ·  Silver '+format(target*1.25)+'  ·  Gold '+format(target*1.5))
+      }
+      if(id==='multiplayer'){
+        assert.equal(choice.textContent,['2–5','5–8','8–10','10–12'][i]+' players')
+        assert.equal(fields.get('seats').children.filter(c=>c.className==='available').length,[5,8,10,12][i])
+      }else assert.equal(fields.get('seats').hidden,true)
+    }
+    fields.get('browseMaps').onclick()
+    assert.equal(menu.page,'maps')
+    assert.equal(fields.get('mapSetup').textContent,choices[3].textContent)
+    const before=launches.length
+    for(const [index,map] of maps.entries()){
+      map.onclick()
+      const playable=id==='drift' && index<2
+      assert.equal(start.hidden,!playable)
+      assert.equal(start.disabled,!playable)
+      start.onclick()
+      if(playable)assert.deepEqual(launches.at(-1),[false,index===1,{target:55000}])
+    }
+    assert.equal(launches.length,before+(id==='drift'?2:0))
+    esc()
+    assert.equal(menu.page,id)
+    assert.equal(fields.get('options').children[3].attributes['aria-pressed'],'true')
+    esc()
+    assert.equal(menu.page,'modes')
+  }
+  let chosen
+  menu.onCar=i=>{chosen=i}
+  go('career')
+  const rounds=fields.get('rounds'),fleet=fields.get('fleet')
+  assert.equal(chosen,6)
+  assert.equal(rounds.children.length,6)
+  assert.deepEqual(rounds.children.map(b=>b.disabled),[false,true,true,true,true,true])
+  fields.get('careerStart').onclick()
+  assert.deepEqual(launches.at(-1),[true,false,{stage:0,target:undefined}])
+  progress.finish(0,starter,4,0)
+  go('career')
+  assert.equal(rounds.children[1].attributes['aria-pressed'],'true')
+  fields.get('careerStart').onclick()
+  assert.deepEqual(launches.at(-1),[false,false,{stage:1,target:2500}])
+  fields.get('fleetToggle').onclick()
+  assert.equal(fleet.children.length,12)
+  assert.ok(fleet.children.at(-1).disabled)
+  fleet.children[1].onclick()
+  assert.equal(chosen,8)
+  assert.equal(fields.get('balance').textContent,'1,000 CR')
+  assert.equal(fleet.hidden,true)
+  esc()
+  fields.get('keys').onclick()
+  esc()
+  assert.ok(menu.blocked && menu.page==='modes')
+  fields.get('controls').close()
+  esc()
+  assert.equal(menu.page,'home')
+  menu.setBusy(true)
+  go('garage')
+  assert.equal(menu.page,'home')
+})

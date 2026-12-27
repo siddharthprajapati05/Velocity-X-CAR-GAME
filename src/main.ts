@@ -1,0 +1,347 @@
+import { vehicleLights } from './vehicle-lights'
+import { progress, type Challenge } from './progress'
+import { createMenu } from './menu'
+import { createTestDrive } from './test-drive'
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { loadCar, release, source } from './models'
+import { loadNewYork } from './nyc/load'
+import { loadTrialCourse } from './trial-course'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import cars from './cars.json' with { type: 'json' }
+import { createPainter, palette, savedPaint, savePaint, type Paint, type Finish } from './paint'
+import './style.css'
+import './menu.css'
+
+const menu=createMenu()
+
+const el = (id: string) => document.getElementById(id)!
+const nav = document.querySelector('nav')!
+const canvas = document.querySelector('canvas')!
+function garage() {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const scene = new T.Scene()
+  const pmrem = new T.PMREMGenerator(renderer)
+  const room = new RoomEnvironment()
+  scene.environment = pmrem.fromScene(room, 0.04).texture
+  scene.environmentIntensity = 0.83
+  room.dispose()
+  pmrem.dispose()
+
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const key = new T.DirectionalLight(0xfff4e8, 2)
+  key.position.set(-4, 8, 4)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.radius = 5
+  key.shadow.normalBias = 0.012
+  const ground = new T.Mesh(new T.PlaneGeometry(30,30), new T.ShadowMaterial({opacity:0.19}))
+  ground.rotation.x = -Math.PI/2
+  ground.receiveShadow = true
+  const contact = document.createElement('canvas')
+  contact.width = contact.height = 128
+  const ctx = contact.getContext('2d')!
+  const fade = ctx.createRadialGradient(64,64,0,64,64,64)
+  fade.addColorStop(0,'rgba(13,21,31,0.55)')
+  fade.addColorStop(0.53,'rgba(13,21,31,0.31)')
+  fade.addColorStop(1,'rgba(13,21,31,0)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0,0,128,128)
+  const shade = new T.Mesh(new T.PlaneGeometry(3.9,6.5), new T.MeshBasicMaterial({
+    transparent:true, map:new T.CanvasTexture(contact), depthWrite:false
+  }))
+  shade.rotation.x = -Math.PI/2
+  shade.position.y = 0.002
+  const rim=new T.DirectionalLight(0xc8dcff,1.55)
+  rim.position.set(3,4,-3)
+  scene.add(key,rim,ground,shade)
+  const camera = new T.PerspectiveCamera(23.5,1,0.1,80)
+  const controls = new OrbitControls(camera,canvas)
+  controls.enablePan = false
+  controls.maxPolarAngle = Math.PI/2 - 0.035
+  controls.autoRotateSpeed = 2.1
+  let current = -1
+  let active: Awaited<ReturnType<typeof loadCar>> | undefined
+  let loading = false
+  let dirty = true
+  let showroomLamps:ReturnType<typeof vehicleLights> | undefined
+  let lightsOn=true
+  function switchLights(enabled:boolean){
+    lightsOn=enabled
+    el('lights').setAttribute('aria-pressed',String(enabled))
+    showroomLamps?.update(enabled,false)
+    dirty=true
+  }
+  el('lights').onclick=()=>switchLights(!lightsOn)
+
+  const paintPanel=el('paint') as HTMLFieldSetElement
+  const swatches=el('swatches')
+  const colorPicker=el('custom') as HTMLInputElement
+  const restore=el('restore') as HTMLButtonElement
+  const finishes=el('finishes').querySelectorAll('button')
+  let painter:ReturnType<typeof createPainter>
+  let paint:Paint|null=null
+  const colors=palette.map(([name,color])=>{
+    const button=document.createElement('button')
+    button.style.setProperty('--paint',color)
+    button.title=name
+    button.setAttribute('aria-label',name)
+    button.onclick=()=>setPaint({color,finish:paint?.finish??'gloss'})
+    swatches.insertBefore(button,colorPicker.parentElement)
+    return button
+  })
+  function setPaint(value:Paint|null,save=true) {
+    paint=value
+    const color=value?.color??painter?.factoryColor??'#ffffff'
+    const match=palette.findIndex(([,hex])=>hex===color)
+    colors.forEach((button,i)=>button.setAttribute('aria-pressed',String(!!paint && i===match)))
+    finishes.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.finish===paint?.finish)))
+    colorPicker.parentElement!.classList.toggle('selected',!!paint && match<0)
+    if (colorPicker.value!==color) colorPicker.value=color
+    el('colorName').textContent=!value?'Original':match<0?color.toUpperCase():palette[match][0]
+    restore.disabled=!value
+    painter?.apply(value)
+    if (save) savePaint(cars[current].id,value)
+    dirty=true
+  }
+  finishes.forEach(button=>button.onclick=()=>setPaint({
+    color:paint?.color??colorPicker.value,finish:button.dataset.finish as Finish
+  }))
+  colorPicker.oninput=()=>setPaint({color:colorPicker.value,finish:paint?.finish??'gloss'})
+  colorPicker.onchange=()=>colorPicker.blur()
+  restore.onclick=()=>setPaint(null)
+  const title=document.querySelector('h1')!
+  function fitTitle() {
+    const width=el('info').clientWidth
+    if (width && title.offsetWidth) title.style.transform='scaleX('+Math.min(1,width*1.05/title.offsetWidth)+')'
+  }
+  void document.fonts.ready.then(fitTitle)
+
+  let driving = false
+  let openingTrial = false
+  const drives=new Map<boolean,ReturnType<typeof createTestDrive>>()
+  let city=false
+  let test:ReturnType<typeof createTestDrive> | undefined
+  const hud = el('hud')
+  function changeView(on:boolean,back:'garage'|'career'|'drift'='garage') {
+    driving=on
+    controls.enabled=!on
+    document.body.classList.toggle('driving',on)
+    hud.hidden=!on
+    if(!on)menu.show(back)
+    canvas.setAttribute('aria-label',on?(city?'New York':'Alpine Circuit'):'3D car preview. Drag to rotate or scroll to zoom.')
+    resize()
+  }
+  async function begin(race:boolean,newYork:boolean,challenge?:Challenge) {
+    if(challenge?.stage!==undefined && cars[current]?.id!==progress.selected)return
+    if (!active || driving || openingTrial || menu.blocked) return
+    const car = active
+    openingTrial = true
+    menu.setBusy(true)
+    menu.ready(false)
+    city=newYork
+    el('menuStatus').textContent = city?'Loading New York…':'Loading Alpine Circuit…'
+    try {
+      test=drives.get(city)
+      if(!test){
+        const circuit=city?await loadNewYork(renderer):await loadTrialCourse(renderer)
+        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit)
+        drives.set(city,test)
+      }
+      if (active === car) {
+        el('menuStatus').textContent = ''
+        void test.start(current,car,race?{loadCar,release}:undefined,lightsOn,challenge)
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        changeView(true)
+      }
+    } catch (error) {
+      console.error(error)
+      if (active === car) el('menuStatus').textContent = 'Could not open the circuit. Try again.'
+    } finally {
+      openingTrial = false
+      menu.setBusy(false)
+      menu.ready(!!active)
+    }
+  }
+  menu.onStart=begin
+  menu.onCar=select
+  window.addEventListener('blur',()=>{ if(driving) test?.pause() })
+  window.addEventListener('keyup',event=>{ if(driving) test?.key(event) })
+
+  function reset(side = false) {
+    const height = active?.height ?? 1.4
+    const distance = Math.max(7.95+Math.max(0,height-1.3)*1.9, 12.9 / camera.aspect)
+    fitTitle()
+    controls.target.set(0,height*0.5,0)
+    controls.minDistance = 4.2
+    controls.maxDistance = distance*1.8
+    const direction = side ? new T.Vector3(-1,0.055,0) : new T.Vector3(-0.84,0.195,0.62)
+    camera.position.copy(controls.target).addScaledVector(direction.normalize(),distance)
+    controls.update()
+    dirty = true
+  }
+  function resize() {
+    const { clientWidth:w, clientHeight:h } = canvas
+    if(!w||!h)return
+    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?(city?Math.min(1.25,Math.sqrt(1900000/(w*h))):1.5):2))
+    renderer.setSize(w,h,false)
+    if (driving) return
+    camera.setViewOffset(w,h,w*0.025,0,w,h)
+    reset()
+  }
+  controls.addEventListener('change',()=>{dirty=true})
+  menu.onChange=()=>{
+    if(!menu.inStudio)return
+    resize()
+    const selected=nav.children[current] as HTMLElement
+    if(menu.page==='garage' && selected)nav.scrollLeft=selected.offsetLeft-(nav.clientWidth-selected.clientWidth)/2
+  }
+  window.addEventListener('resize',resize)
+  resize()
+
+  // Finish a pending decode before starting the latest requested car.
+  async function showSelected() {
+    if (loading) return
+    loading = true
+    while (!active) {
+      const requested = current
+      try {
+        const model = await loadCar(requested)
+        if (requested !== current) {
+          release(model.car)
+          continue
+        }
+        painter=createPainter(model.car,cars[requested].id)
+        paintPanel.disabled=!painter
+        setPaint(savedPaint(cars[requested].id),false)
+        active = model
+        menu.ready(!openingTrial)
+        scene.add(model.car)
+        showroomLamps=vehicleLights(scene,cars[requested].id)
+        switchLights(lightsOn)
+        ground.visible = shade.visible = true
+        el('menuStatus').textContent = ''
+        reset()
+      } catch (error) {
+        if (requested !== current) continue
+        console.error(error)
+        el('menuStatus').textContent = 'Could not load this model. Select it again to retry.'
+        break
+      }
+    }
+    loading = false
+  }
+
+  function select(index:number) {
+    const next = (index+cars.length)%cars.length
+    if (current === next && active) return
+    if (driving || openingTrial) return
+    showroomLamps?.dispose()
+    showroomLamps=undefined
+    painter?.dispose()
+    painter=undefined
+    paintPanel.disabled=true
+    if (active) release(active.car)
+    active = undefined
+    menu.ready(false)
+    current = next
+    const {id,name,role,artist,source:credit,license} = cars[current]
+    const [maker,...model]=name.split(' ')
+    menu.setCar(name)
+    title.textContent=model.join(' ')
+    el('meta').textContent=maker
+    el('edition').hidden=!role
+    el('edition').textContent=role
+    setPaint(savedPaint(id),false)
+    fitTitle()
+    el('count').textContent = `${String(current+1).padStart(2,'0')} / ${cars.length}`
+    const link = el('credit') as HTMLAnchorElement
+    link.textContent = artist
+    link.href = credit
+    el('license').textContent = license
+    const a = el('download') as HTMLAnchorElement
+    a.download = id+'.glb'
+    a.href = source(id)
+    Array.from(nav.children).forEach((button,i)=>button.setAttribute('aria-current',String(i===current)))
+    const selected = nav.children[current] as HTMLElement
+    nav.scrollTo({left:selected.offsetLeft-(nav.clientWidth-selected.clientWidth)/2,behavior:'smooth'})
+    el('menuStatus').textContent = 'Loading model…'
+    ground.visible = shade.visible = false
+    dirty = true
+    void showSelected()
+  }
+
+  cars.forEach(({name},i)=>{
+    const button = document.createElement('button')
+    const picture = document.createElement('span')
+    picture.className = 'thumbnail'
+    picture.style.backgroundPosition = (i%3)*50+'% '+(Math.floor(i/3)*640/2110*100)+'%'
+    const label=document.createElement('span')
+    label.className='vehicle'
+    label.textContent=name
+    button.append(picture,label)
+    button.onclick = ()=>select(i)
+    nav.append(button)
+  })
+  el('homePrev').onclick = el('prev').onclick = ()=>select(current-1)
+  el('homeNext').onclick = el('next').onclick = ()=>select(current+1)
+  // Pointer clicks leave race shortcuts available. Keyboard focus keeps
+  // native Enter/Space activation for paint, view and collection controls.
+  document.addEventListener('click',event=>{
+    if (event.detail && event.target instanceof Element) event.target.closest('button')?.blur()
+  })
+  window.addEventListener('keydown',event=>{
+    if (driving) {
+      test?.key(event)
+      return
+    }
+    if (menu.blocked || event.metaKey || event.ctrlKey || event.altKey) return
+    if(!menu.inStudio && menu.page!=='modes')return
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLAnchorElement) return
+    if (event.code==='Enter' && event.target instanceof HTMLButtonElement) return
+    if ((event.code==='Enter' || event.code==='KeyT') && !event.repeat) {
+      event.preventDefault()
+      if(menu.page==='home' && event.code==='Enter')menu.show('modes')
+      else menu.openMaps(event.code==='Enter'?'race':'trial')
+    }
+    if(!menu.inStudio)return
+    if(event.code==='KeyH' && !event.repeat)switchLights(!lightsOn)
+    if (event.key==='ArrowLeft') select(current-1)
+    if (event.key==='ArrowRight') select(current+1)
+  })
+  el('rotate').onclick = ()=>{
+    controls.autoRotate = !controls.autoRotate
+    el('rotate').setAttribute('aria-pressed',String(controls.autoRotate))
+  }
+  el('reset').onclick = ()=>{
+    controls.autoRotate=false
+    el('rotate').setAttribute('aria-pressed','false')
+    reset()
+  }
+  el('side').onclick = ()=>{
+    controls.autoRotate = false
+    el('rotate').setAttribute('aria-pressed','false')
+    reset(true)
+  }
+  select(0)
+  let previous = 0
+  renderer.setAnimationLoop(time=>{
+    const delta = Math.min(0.05,(time-previous)/1000)
+    previous = time
+    if (driving) {
+      test!.frame(renderer,delta,canvas.clientWidth/canvas.clientHeight)
+      return
+    }
+    if (!menu.inStudio)return
+    if (controls.autoRotate) controls.update(delta)
+    if (dirty) renderer.render(scene,camera)
+    dirty = false
+  })
+}
+try { garage() } catch (error) {
+  document.querySelector('h1')!.textContent = 'Garage unavailable'
+  document.body.classList.add('noGraphics')
+  el('menuStatus').textContent = 'Driving requires a WebGL 2 browser.'
+  console.error(error)
+}

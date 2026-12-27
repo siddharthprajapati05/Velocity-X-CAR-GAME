@@ -1,0 +1,122 @@
+[
+  {
+    "id": "lamborghini-aventador",
+    "name": "Lamborghini Aventador",
+    "role": "SVJ",
+    "artist": "BlackCube",
+    "source": "https://sketchfab.com/3d-models/lamborghini-aventador-with-interior-36eb1fa54a0d4be695d4cd90c30f4ff1",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/minhhoang2007/aventador/blob/d799fd94e979d261e7b356924240df1177816e2b/models/aventador-svj.glb",
+    "yaw": 0
+  },
+  {
+    "id": "bugatti-chiron",
+    "name": "Bugatti Chiron",
+    "role": "Super Sport 300+",
+    "artist": "kevin (ケビン)",
+    "source": "https://sketchfab.com/3d-models/bugatti-chiron-super-sport-300-24c595760e194e63bcfc96508338fd3a",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/TheShellMaster/car-showcase/blob/41774edc6dee46d18e79ea39e95da2a59a32dd38/assets/cars/real/chiron.glb",
+    "yaw": 0
+  },
+  {
+    "id": "mclaren-p1",
+    "name": "McLaren P1",
+    "role": "",
+    "artist": "vecarz",
+    "source": "https://sketchfab.com/3d-models/mclaren-p1-wwwvecarzcom-adae2edc721e4ce7b31c1d06a581e30a",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/lakhyach/McLaren-Landing-page/blob/95cf0b07ce9f843a27ee3d06732ad3a52b76d62f/public/mclaren-p1.glb",
+    "yaw": 0
+  },
+  {
+    "id": "ferrari-laferrari",
+    "name": "Ferrari LaFerrari",
+    "role": "",
+    "artist": "deepa.gurnani.ntpc",
+    "source": "https://sketchfab.com/3d-models/ferrari-laferrari-46e5cedb114d49cd914e6f2bf8e7397a",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/Meettomb/LaFerrari-3D-Animated-Website/blob/09c1f75e29535a50ca20842e44c0e4efbc0a375e/public/model/ferrari_laferrari_White.glb",
+    "yaw": 0
+  },
+  {
+    "id": "porsche-911-gt3-rs",
+    "name": "Porsche 911 GT3 RS",
+    "role": "992",
+    "artist": "Black Snow",
+    "source": "https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/Gourab775/porsche-gt3/blob/01c903d86a00b264f5223e9fda2e5b9152642ac3/porsche_gt3_rs.glb",
+    "yaw": 0
+  },
+  {
+    "id": "nissan-gt-r-r35",
+    "name": "Nissan GT-R R35",
+    "role": "",
+    "artist": "Ciasny",
+    "source": "https://sketchfab.com/3d-models/nissan-gtr-r35-51c912a8310c4e00a82ad7673d84228a",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/hulksmp1-boop/Cars-website/blob/3c92c38d18bd3776f7966cc79d29a80058612b21/assets/models/nissan-gt-r-r35.glb",
+    "yaw": 90
+  },
+  {
+    "id": "bmw-m4",
+    "name": "BMW M4",
+    "role": "CS · G82",
+    "artist": "eldaaar",
+    "source": "https://sketchfab.com/3d-models/bmw-m4-cs-g82-2021-sapphire-black-metallic-a05107b16891426c98d0ab4b271acf03",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/Ko-dron/therion/blob/e8289eb351cbe830f9f97e703c13b78a7a6c818b/public/models/bmw-m4-cs.glb",
+    "yaw": 0
+  },
+  {
+    "id": "koenigsegg-jesko",
+    "name": "Koenigsegg Jesko",
+    "role": "Absolut",
+    "artist": "GT Cars",
+    "source": "https://sketchfab.com/3d-models/koenigsegg-jesko-absolut-1de33d09e06d4663b0107598213388d6",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/FUNGI432/old-portfolio/blob/45fcf852c9cb1fc9399cf315fdcf4d0652076031/src/assets/jesko.glb",
+    "yaw": 0
+  },
+  {
+    "id": "toyota-supra",
+    "name": "Toyota Supra",
+    "role": "Mk4 · 1994",
+    "artist": "Martin Trafas",
+    "source": "https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/mohdkhatab/supra-legacy-in-motion/blob/573702f54088c60e5f8090bb376d31cd9f1813e0/public/assets/models/mk4/toyota-a80-supra.glb",
+    "yaw": 0
+  },
+  {
+    "id": "ford-mustang",
+    "name": "Ford Mustang",
+    "role": "GT · 2017",
+    "artist": "IsaacOldton",
+    "source": "https://sketchfab.com/3d-models/2017-ford-mustang-gt-7dfe5e8c4198432385f596a780c043a3",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/furkanyasinengin/mustang-showcase/blob/e44122ccbcaf333d56ff1231972b9fbd36c023a1/public/mustang-2017-gt.glb",
+    "yaw": 180
+  },
+  {
+    "id": "audi-r8",
+    "name": "Audi R8",
+    "role": "Type 42",
+    "artist": "Randomness",
+    "source": "https://sketchfab.com/3d-models/audi-r8-0e5c6feed3ff489093e33e686dd8f796",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/RupeshMaster/luxury-cars-demo/blob/08c5c663c06b9b81e7de6de3aa1fdd65f37e1afd/public/assets/models/audi-r8.glb",
+    "yaw": 0
+  },
+  {
+    "id": "pagani-huayra",
+    "name": "Pagani Huayra",
+    "role": "",
+    "artist": "Black Snow",
+    "source": "https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25",
+    "license": "CC BY 4.0",
+    "mirror": "https://github.com/SantosVicente/three-demo/blob/e0f7c138ea11d589e5c50860d8662896fa786e71/public/pagani_huayra/scene.gltf",
+    "yaw": 0
+  }
+]

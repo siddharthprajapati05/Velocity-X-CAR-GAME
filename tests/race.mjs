@@ -1,0 +1,218 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { activateNitro, newRun, NITRO_TICKS, STEP } from '../src/driving.ts'
+import { advanceRace, newRace } from '../src/race.ts'
+import { FIRST_BEND, BRIDGE_HEIGHT, TRIAL_LENGTH, alpine, newTrialRun, roadHeight } from '../src/trial-route.ts'
+import { manhattan, laneCenter } from '../src/nyc/route.ts'
+import cars from '../src/cars.json' with {type:'json'}
+
+const gas={throttle:true,brake:false,handbrake:false,steer:0}
+const coast={...gas,throttle:false}
+function steering(run,lap) {
+  const offset=lap.deck?laneCenter(lap.progress,lap.deck):0
+  const target=lap.path.circuitPoint(lap.progress+Math.max(4.2,run.speed*.28),offset)
+  const angle=Math.atan2(target.x-run.x,target.z-run.distance)-run.heading
+  const error=Math.atan2(Math.sin(angle),Math.cos(angle))
+  return Math.max(-1,Math.min(1,error*3.3))
+}
+
+test('every car can win with road nitro against five different Alpine opponents',()=>{
+  for(const car of cars) {
+    const player=newRun(car.id)
+    const lap=newTrialRun()
+    const race=newRace(player,lap,car.id)
+    assert.equal(new Set([car.id,...race.rivals.map(r=>cars[r.index].id)]).size,6)
+    let highest=0
+    for(let i=0;i<195/STEP;i++){
+      const steer=steering(player,lap)
+      if(Math.abs(steer)<.23 && lap.path.assistedSpeed(lap.progress,player)>62)activateNitro(player)
+      advanceRace(race,{...gas,steer})
+      highest=Math.max(highest,roadHeight(player.x,player.distance))
+    }
+    assert.equal(highest,BRIDGE_HEIGHT,car.name)
+    assert.equal(race.place,1,car.name)
+    assert.ok(race.field.every(({run,lap})=>run.result && run.speed===0 && lap.progress>TRIAL_LENGTH+16))
+    assert.ok(race.rivals.every(r=>r.run.result.time>player.result.time))
+  }
+})
+
+test('rivals stay close after an overtake and can retake the lead on both tracks',()=>{
+  for(const path of [alpine,manhattan]){
+    const id='bmw-m4'
+    const player=newRun(id)
+    const lap=newTrialRun(-4,path)
+    const race=newRace(player,lap,id)
+    let leading=false,passed=false
+    for(let i=0;i<150/STEP && lap.progress<4500;i++){
+      if(lap.progress>=150 && lap.progress<151)activateNitro(player)
+      const gap=lap.progress-Math.max(...race.rivals.map(r=>r.lap.progress))
+      if(lap.progress>600 && gap>0 && gap<50 && !player.boosting)leading=true
+      advanceRace(race,{...gas,throttle:!leading,steer:steering(player,lap)})
+      if(leading && race.place>1){passed=true;break}
+    }
+    assert.ok(passed,'a rival should pass when the leader lifts off')
+  }
+})
+
+test('the three second countdown holds the grid and records reaction time',()=>{
+  const player=newRun(cars[1].id)
+  const race=newRace(player,newTrialRun(),cars[1].id)
+  const startingPosition=player.distance
+  for(let i=0;i<360;i++) advanceRace(race,gas)
+  assert.equal(player.distance,startingPosition)
+  assert.ok(race.field.every(({run})=>run.elapsed===0))
+  for(let i=0;i<120;i++) advanceRace(race,coast)
+  assert.equal(player.distance,startingPosition)
+  assert.ok(Math.abs(player.elapsed-1)<1e-8)
+  assert.ok(race.rivals.every(({run})=>run.speed>0))
+})
+
+function contactRace() {
+  const player=newRun(cars[0].id)
+  const race=newRace(player,newTrialRun(),cars[0].id)
+  race.waiting=false
+  race.countdown=0
+  function place(i,x,z,speed) {
+    const {run,lap}=race.field[i]
+    run.x=x
+    lap.progress=run.distance=z
+    run.speed=speed
+    return run
+  }
+  return {race,place}
+}
+
+test('a rival collects the real first bottle, spends its charge and leaves nothing to double-collect',()=>{
+  const {race,place}=contactRace()
+  const player=place(0,0,26,36)
+  const bot=place(1,0,47.7,36)
+  race.rivals[0].lane=1
+  bot.elapsed=1
+  assert.equal(advanceRace(race,gas),undefined)
+  assert.deepEqual([...race.taken],[0])
+  assert.equal(bot.nitroTicks,NITRO_TICKS*.30)
+  advanceRace(race,gas)
+  assert.ok(bot.boosting)
+  assert.equal(bot.nitroTicks,NITRO_TICKS*.30-1)
+  for(let tick=0;tick<100;tick++)advanceRace(race,gas)
+  assert.ok(race.field[0].lap.progress>55)
+  assert.equal(player.nitroTicks,0)
+  assert.equal(race.rivals[1].run.nitroTicks,0)
+  assert.equal(newRace(newRun(cars[0].id),newTrialRun(),cars[0].id).taken.size,0)
+})
+
+test('rivals wait for a safe gap before moving out to pass',()=>{
+  for(const blocked of [false,true]){
+    const {race,place}=contactRace()
+    place(0,-4.4,105,33)
+    const bot=place(1,-4.4,80,45)
+    place(2,blocked?0:4.4,62,61)
+    bot.elapsed=5
+    advanceRace(race,gas)
+    assert.equal(race.rivals[0].lane,blocked?0:1)
+    assert.ok(Math.abs(bot.x+4.4)<.01)
+    if(!blocked){
+      for(let tick=0;tick<100;tick++)advanceRace(race,gas)
+      assert.ok(bot.x>-4 && bot.x<0)
+    }
+  }
+})
+
+test('both tracks support high-speed straights, lane changes and earned bot boosts',()=>{
+  for(const path of [alpine,manhattan]){
+    const id='bmw-m4',player=newRun(id),lap=newTrialRun(-4,path)
+    const race=newRace(player,lap,id)
+    const stats=race.rivals.map(r=>({peak:0,lane:r.lane,moves:0,charged:false,boosted:false}))
+    for(let i=0;i<210/STEP && !player.result;i++){
+      advanceRace(race,{...gas,steer:steering(player,lap)})
+      for(const [j,r] of race.rivals.entries()){
+        const s=stats[j]
+        s.peak=Math.max(s.peak,r.run.speed*3.6)
+        if(r.lane!==s.lane){
+          assert.equal(Math.abs(s.lane-r.lane),1)
+          s.lane=r.lane
+          s.moves++
+        }
+        if(r.run.boosting){
+          assert.ok(s.charged)
+          s.boosted=true
+        }
+        if(r.run.nitroTicks>0)s.charged=true
+      }
+    }
+    assert.ok(player.result)
+    assert.ok(stats.every(s=>s.moves>=2))
+    assert.ok(stats.filter(s=>s.boosted).length>=3)
+    assert.ok(stats.filter(s=>s.peak>=270 && s.peak<302).length>=4)
+  }
+})
+
+test('bumper hits transfer speed and both cars keep moving',()=>{
+  for (const frontSpeed of [0,14,21]) {
+    const {race,place}=contactRace()
+    const rear=place(0,0,6,22)
+    const front=place(1,0,10.405,frontSpeed)
+    advanceRace(race,gas)
+    assert.ok(rear.speed>7 && rear.speed<22)
+    assert.ok(front.speed>frontSpeed && front.speed>rear.speed)
+    assert.ok(front.distance-rear.distance>=4.4)
+    assert.ok(rear.distance>6 && front.distance>10.405)
+    for(const {run,lap} of race.field.slice(0,2)) {
+      assert.ok(Math.abs(lap.progress-run.distance)<1e-8)
+      assert.ok(run.wheelTravel>0)
+      assert.equal(run.elapsed,STEP)
+    }
+    for(let i=0;i<60;i++) advanceRace(race,gas)
+    assert.ok(rear.distance>10 && front.distance>15)
+  }
+})
+
+test('glancing contact bounces cars apart without killing forward speed',()=>{
+  for(const side of [-1,1]) {
+    const {race,place}=contactRace()
+    const player=place(0,-side*2.22,7,19)
+    const other=place(1,0,7,19)
+    player.yaw=player.heading=side*0.1
+    advanceRace(race,gas)
+    assert.ok(side*player.slide<-1 && side*other.slide>1)
+    const gap=Math.abs(player.x-other.x)
+    for(let i=0;i<8;i++) advanceRace(race,gas)
+    assert.ok(Math.abs(player.x-other.x)>gap+0.05)
+    assert.ok(player.speed>18 && other.speed>18)
+    assert.ok(player.distance>8 && other.distance>8)
+  }
+})
+
+test('three cars rubbing along a rail keep rolling inside the road',()=>{
+  const {race,place}=contactRace()
+  const inside=place(0,5.29,6,18)
+  const middle=place(1,7.3,6,18)
+  const outside=place(2,9.3,6,18)
+  inside.slide=4
+  for(let i=0;i<10;i++){
+    advanceRace(race,gas)
+    assert.ok(outside.x<=9.301)
+    assert.ok(middle.x-inside.x>1.995 && outside.x-middle.x>1.995)
+    assert.ok([inside,middle,outside].every(car=>car.speed>17.5))
+  }
+})
+
+test('a collision at the line uses the final positions for race timing',()=>{
+  const {race,place}=contactRace()
+  const player=place(0,0,-0.14,20)
+  place(1,0,4.27,0)
+  race.field[0].lap.progress+=TRIAL_LENGTH
+  advanceRace(race,gas)
+  assert.ok(player.distance<0 && race.field[0].lap.progress<TRIAL_LENGTH)
+  assert.equal(player.result,null)
+  advanceRace(race,gas)
+  assert.ok(player.result.time>STEP && player.result.time<=2*STEP)
+})
+
+test('player can hold a drift with five opponents on the track',()=>{
+  const {race,place}=contactRace()
+  const player=place(0,0,FIRST_BEND.start,42)
+  for(let i=0;i<180;i++) advanceRace(race,{...gas,steer:-1,handbrake:true})
+  assert.ok(player.driftScore>400 && player.speed>35)
+  assert.ok(race.rivals.every(({run})=>run.driftScore===0))
+})

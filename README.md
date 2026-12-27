@@ -1,0 +1,139 @@
+# Velocity X Garage
+
+Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. Only the author and license links need an internet connection.
+
+## Main menu
+
+**Home** shows your current car. Use the arrows to change it, **Garage** to customise it, or **Start game** to choose a mode. **Quick Play** and **Time Trial** both open **Choose map**, including from the home shortcuts. Press **Esc** to step back or open **Controls** for the key guide.
+
+Select **Career** from Home or Game modes to start a six-event season. For a solo score challenge, choose **Game modes → Drift Rush**. All twelve cars remain available outside Career.
+
+**Multiplayer**, **Elimination** and **Speed Trap** are menu previews. Choose a lobby size, elimination interval or checkpoint count, then select **Choose map**. Choices last until you reload. Online matchmaking and gameplay for these three modes are unavailable.
+
+## Drift Rush
+
+Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit or New York and finish one lap. Silver requires 125% of the target and gold requires 150%.
+
+At 30 km/h or faster, hold **Space** and steer into a turn. Keep **W** held to sustain speed. Each 700 base drift points in a chain raises the multiplier by one, up to ×5. Continue sliding or start another slide before the three-second bar empties. Hitting a barrier breaks your chain immediately. You keep the points already earned. The finish screen shows your medal, score, peak multiplier, lap time and personal best for the car and track.
+
+## Career
+
+Start with the BMW M4. Select **Start event**, then hold **W** to launch. Clear each objective to unlock the next event and earn credits (CR). Replaying a cleared event successfully pays 25% of its original reward. Open **Career cars** to buy and select a car or switch between cars you own. Win the Manhattan final to unlock the Koenigsegg Jesko.
+
+| Event | Track | Goal | First clear |
+| --- | --- | --- | ---: |
+| First tracks | Alpine Circuit | 4th or better | 2,000 CR |
+| Alpine slide | Alpine Circuit | 2,500 drift points | 3,000 CR |
+| Midtown sprint | New York | 3rd or better | 4,000 CR |
+| Skyway drift | New York | 10,000 drift points | 5,000 CR |
+| Summit duel | Alpine Circuit | 2nd or better | 6,000 CR |
+| Manhattan final | New York | 1st | 8,000 CR |
+
+In Career and Drift Rush, press **Enter** at the results screen to return to the event menu, **R** to retry or **G** for the garage. During a run, **Esc** then **Enter** leaves the event without awarding credits.
+
+Career progress, credits, purchases, car selection and Drift Rush records save in local browser storage. Use the same browser profile and file location to keep your save. If browser storage is blocked, progress lasts for the session.
+
+## Choose map
+
+**Tokyo**, **London**, **Paris**, **Dubai** and **Rio de Janeiro** are visual previews. [Preview artwork and generation prompts](src/map-previews/README.md)
+
+Select **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+
+## Garage
+
+Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**. **Original GLB** downloads the unmodified model.
+
+Choose one of eight body colors or use the multicolor **+** to open your system color picker. Try **Gloss**, **Satin** or **Matte** in the 3D preview. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
+
+Each car has its own saved paint in browser storage. If storage is blocked, the selection lasts for the current session. Collection thumbnails remain monochrome. [Showroom background and generation prompt](src/SHOWROOM.md)
+
+## New York
+
+Drive an 8 km lap through a fictional Manhattan at sunset. Leave Times Square, head through Midtown Tunnel, follow the waterfront and loop back through Battery Tunnel. The sector signs and streets are inspired by New York. This is a racing layout, with ten bends and two tunnels.
+
+| Fork | Choose a road | Merge |
+| --- | ---: | ---: |
+| 1 | 350 m | 950 m |
+| 2 | 2,500 m | 3,100 m |
+| 3 | 5,400 m | 6,000 m |
+
+Use **A** or **←** to line up on the left for the elevated Skyway. Stay on the right with **D** or **→** for the shorter Lower Rd. Straighten before the split. The game follows the bridge crossover while you steer within the carriageway. Take the striped ramp at speed to jump on each bridge. Both routes count toward the same 8,000 m timing line.
+
+Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on both maps.
+
+[New York route](src/nyc/route.ts) · [Scenery](src/nyc/city.ts) · [Texture sources and prompts](src/nyc/ASSETS.md)
+
+## Alpine Circuit
+
+Race a 6 km lap past snow-covered firs, granite outcrops and a reservoir. Follow the amber chevrons around ten bends and cross the raised steel bridge.
+
+The Atal Tunnel-inspired mountain passage runs from 940 m to 1,940 m. Look for green lane arrows above the entrance. Snow collects across the open road, and meltwater reflects nearby cars, firs and sky. The road stays dry inside the tunnel. Snow and water are visual effects and leave handling unchanged. Contact shadows follow every car, including up and down the bridge ramps.
+
+The top-right minimap shows your car in yellow, opponents in red, the tunnel in dashed blue and the finish line in checks. When another car comes within 90 m, a forward-facing close-up shows nearby cars. Its label gives the current radius in metres.
+
+Corner assistance uses the bend radius, car handling and available braking distance. Hold the turn key through a bend and release it as the road straightens. [Circuit and scenery credits](src/trial-assets/SOURCES.md)
+
+- **Time Trial** or **T** opens the map picker for a solo timed lap.
+- **Quick Play** or **Enter** from the garage or mode selector opens the map picker for a race against five opponents. After starting the race, hold **W** or **↑** through the three-second countdown. The clock starts at GO and your position locks when you cross the finish line.
+- In Quick Play and Career races, the five drivers aim for 272–300 km/h on clear straights and brake for bends. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers accelerate harder when chasing and save charge when comfortably ahead.
+- **R** retries the current event. **G** returns to the garage. Best times are tracked separately by car and mode until the page reloads.
+
+| Laptop key | Action |
+| --- | --- |
+| W or ↑ | Accelerate |
+| S or ↓ | Brake, then reverse after a brief stop if held |
+| H | Switch headlights on or off in the showroom and on track |
+| A / D or ← / → | Steer |
+| Space | Drift while steering at speed, or use alone as a handbrake |
+| N | Tap once to use stored nitro |
+| C or 1–5 | Cycle cameras or select Chase, Offset, High, Hood or Bumper |
+| B | Hold for rear view |
+| M | Mute or unmute driving sounds |
+| R | Restart the current race or solo run |
+| Esc | Pause or resume |
+| G | Back to the garage |
+
+The headlights start on and brighten inside the tunnel. Brake lights respond to braking, the handbrake and automatic corner slowdown. The foot brake applies up to 20% more braking force at speed and holds at zero for 0.18 seconds before reversing. A new reverse press while stopped responds immediately.
+
+### Nitro
+
+Drive through floating lightning canisters in a time trial or race. The first yellow pickup is 50 m down the centre of the start straight. The lower-left gauge starts empty and shows the charge you have collected. Tap **N** once to boost. The car accelerates automatically until the gauge runs out. Brake or use the handbrake to stop boosting and save the remaining charge.
+
+| Pickup | Added charge | Boost time |
+| --- | ---: | ---: |
+| Yellow | 30% | 1.8 s |
+| Blue | 50% | 3.0 s |
+| Red | 75% | 4.5 s |
+
+Blue exhaust flames follow the tailpipe positions on each car. Their length and brightness change with speed and boost, and wet patches reflect the flames.
+
+A full gauge gives **6 seconds**. Pickups can extend an active boost up to the 100% limit. Each canister can be collected once per run. In races, the first car to reach a canister with room in its tank takes it. Rivals start empty, use their collected charge on open straights and show blue exhaust flames while boosting. Restarting restores the pickups. Your nitro keeps accelerating through turns up to **350 km/h**. Steering assist stays on, and automatic corner braking resumes when the boost ends.
+
+### Drifting
+
+Reach **30 km/h**, then hold **Space** and steer with **A** or **D**. Keep **W** down to maintain speed, or ease off the gas to slow the slide. Release **Space** and straighten the wheels as you exit the bend. For the first right turn, try **W + D + Space** around the 230 m mark.
+
+The rear tyres leave two tracks and a smoke trail. The front wheels countersteer automatically. Forward distance and slide angle earn drift points in every mode. The total stays on the HUD until you restart and does not change the race standings.
+
+Engine, tyre and wind sounds run locally in Web Audio. Starting a drive enables sound. The engine follows simulated RPM through seven gears, with pitch and volume changes during shifts. Pausing silences the drive and returning to the garage stops it.
+
+Both 3D views raise the upper body to increase each car’s total height by 15% while preserving its footprint. The original GLBs and thumbnail renders remain unchanged.
+
+The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. The cars use a common preview length of 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The prototype uses simplified barrier contact and body lean.
+
+- [Car models, attribution and sources](public/models/cars/SOURCES.md)
+- [Catalog and rotations](src/cars.json)
+- [Monochrome comparison render](Cars.png)
+- [Race logic and opponents](src/race.ts)
+- [Driving parameters](src/driving.ts)
+- [Winter scenery](src/circuit-scenery.ts), [road geometry](src/alpine-road.ts) and [texture sources](src/trial-assets/WINTER.md)
+
+## Development
+
+Use Node.js 22.13+ and npm. On a drive without symbolic link support, install with `npm ci --no-bin-links`. The scripts call the local tool files directly.
+
+- `npm run dev` starts Vite.
+- `npm run build` checks TypeScript, builds dist and regenerates the standalone HTML.
+- `npm test` compares the embedded models with the GLBs, decodes geometry, simulates races and drift challenges, checks career progression and saves, and exercises the menus, track and input handlers. Build before testing. The Node tests use image header checks and a stand-in for the browser renderer.
+
+[Third-party notices](THIRD_PARTY.txt) accompany this project. Check asset provenance and vehicle branding permissions before publishing.

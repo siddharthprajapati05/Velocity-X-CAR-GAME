@@ -1,0 +1,57 @@
+import { HALF_CAR, NITRO_TICKS, type Run } from './driving.ts'
+import { manhattan, forks, bridge } from './nyc/route.ts'
+import { circuitPoint } from './trial-route.ts'
+
+export const types={
+  yellow:{color:0xffd32a,percent:30},
+  blue:{color:0x239fff,percent:50},
+  red:{color:0xff343d,percent:75}
+}
+export type Kind=keyof typeof types
+
+// Distances follow the same centreline and signed lane offsets as the race.
+const layout:[number,number,Kind][]=[
+  [50,0,'yellow'],[145,0,'blue'],[470,0,'red'],[610,4.4,'yellow'],
+  [835,0,'blue'],[1040,-4.4,'red'],[1320,0,'yellow'],[1610,0,'blue'],
+  [1870,4.4,'red'],[2250,0,'yellow'],[2630,0,'blue'],[2850,-4.4,'red'],
+  [3180,0,'red'],[3476,0,'yellow'],[3650,4.4,'blue'],[4020,0,'blue'],
+  [4220,-4.4,'yellow'],[4515,0,'yellow'],[4750,0,'red'],[5020,4.4,'blue'],
+  [5380,0,'yellow'],[5610,0,'red'],[5810,-4.4,'blue']
+]
+export const pickups=layout.map(([metres,lane,kind])=>({
+  ...circuitPoint(metres,lane),metres,lane,kind,...types[kind]
+}))
+
+const cityLayout:[number,number,Kind][]=[
+  [50,0,'yellow'],[155,0,'blue'],[295,5.8,'yellow'],[1030,0,'blue'],[1270,4,'red'],
+  [1480,0,'blue'],[1670,-4,'red'],[1910,0,'blue'],[2180,4,'yellow'],[2400,0,'yellow'],
+  [3260,0,'red'],[3570,-4,'blue'],[3830,0,'yellow'],[4070,4,'red'],[4400,0,'blue'],
+  [4720,0,'red'],[5030,0,'blue'],[5260,-4,'yellow'],[6150,0,'red'],[6420,4,'blue'],
+  [6710,0,'yellow'],[6910,0,'red'],[7250,0,'blue'],[7490,-4,'yellow'],[7750,0,'blue']
+]
+export const cityPickups=cityLayout.map(([metres,lane,kind])=>({
+  ...manhattan.circuitPoint(metres,lane),metres,lane,kind,...types[kind],y:0
+}))
+for(const a of forks)for(const side of [-1,1]){
+  const metres=a+110,kind=side===1?'red':'yellow'
+  cityPickups.push({...manhattan.circuitPoint(metres,side*5.8),metres,lane:side*5.8,kind,...types[kind],y:side===1?bridge(110).y:0})
+}
+
+// Test the canister against the actual rotated car footprint each physics tick.
+export function collectNitro(run:Run,progress:number,taken:Set<number>,pickupsList=pickups) {
+  if(!run.started || run.result || run.nitroTicks>=NITRO_TICKS)return
+  for(let i=0;i<pickupsList.length;i++){
+    const p=pickupsList[i]
+    if(Math.abs(progress-p.metres)>5 || taken.has(i))continue
+    const dx=p.x-run.x,dz=p.z-run.distance
+    const sin=Math.sin(run.yaw),cos=Math.cos(run.yaw)
+    const side=Math.max(0,Math.abs(dx*cos-dz*sin)-1)
+    const end=Math.max(0,Math.abs(dx*sin+dz*cos)-HALF_CAR)
+    if(side*side+end*end>0.55**2)continue
+    const extra=Math.min(NITRO_TICKS-run.nitroTicks,Math.round(NITRO_TICKS*p.percent/100))
+    run.nitroTicks+=extra
+    taken.add(i)
+    return {index:i,percent:100*extra/NITRO_TICKS}
+  }
+}
+
