@@ -1,5 +1,6 @@
+import { desert } from './desert/route.ts'
 import { advanceTraffic, passingLine, trafficContact } from './nyc/traffic.ts'
-import { cityPickups, collectNitro, pickups } from './pickups.ts'
+import { cityPickups, desertPickups, collectNitro, pickups } from './pickups.ts'
 import { activateNitro, bounce, contact, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
 import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
@@ -32,7 +33,7 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
       topSpeed:kmh/3.6,changeDuration,avoidance:0,fromOffset:lanes[lane],changeAt:-changeDuration,thinkAt:3.8+0.13*i}
   })
   const field = [{run:player,lap:playerLap},...rivals]
-  const bottles=playerLap.path===manhattan?cityPickups:pickups
+  const bottles=playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
   return {player,rivals,field,bottles,taken:new Set<number>(),countdown:Math.round(3/STEP),waiting:true,place:field.length}
 }
 
@@ -122,8 +123,9 @@ function driver(rival:Rival,race:Race):Input {
   chooseLane(rival,race,ahead)
   // The curb lane on the lower road belongs to ambient traffic.
   const lane=laneOffset(rival)
-  const spacing=lap.deck===-1 ? .26 : .49
-  const offset=lap.deck ? laneCenter(lap.progress,lap.deck)+lane*spacing : lane
+  const spacing=lap.deck===-1 && lap.path===manhattan ? .26 : .49
+  const center=lap.path===desert?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
+  const offset=lap.deck ? center+lane*spacing : lane
   // Blend around moving city traffic without snapping the steering target.
   const correction=passingLine(lap,offset)-offset
   rival.avoidance+=Math.max(-8*STEP,Math.min(8*STEP,correction-rival.avoidance))

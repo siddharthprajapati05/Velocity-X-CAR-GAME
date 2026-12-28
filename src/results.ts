@@ -1,12 +1,13 @@
+import { names,type Track } from './tracks.ts'
 import { progress, stages, objective, numberText, places, type Challenge } from './progress.ts'
 import { medal } from './rush.ts'
 
 const el=(id:string)=>document.getElementById(id)!
 
-export function showResult(challenge:Challenge,car:string,city:boolean,time:number,points:number,peak:number,place:number){
+export function showResult(challenge:Challenge,car:string,map:Track,time:number,points:number,peak:number,place:number){
   const {stage,target}=challenge
-  const track=city?'New York':'Alpine Circuit'
-  const record=target && progress.record(car,city,points)
+  const track=names[map]
+  const record=target && progress.record(car,map,points)
   const award=target?medal(points,target):''
   const outcome=stage===undefined?undefined:progress.finish(stage,car,place,points)
   const champion=outcome?.unlocked && progress.cleared===stages.length
@@ -19,7 +20,7 @@ export function showResult(challenge:Challenge,car:string,city:boolean,time:numb
   el('resultDetail').textContent=target?'Target '+numberText(target)+'  ·  Peak ×'+peak+'  ·  '+time.toFixed(3)+' s':
     objective(stage!)+'  ·  '+time.toFixed(3)+' s'
   const news=[]
-  if(target)news.push((record?'New personal best':'Personal best')+'  '+numberText(progress.best(car,city))+' pts')
+  if(target)news.push((record?'New personal best':'Personal best')+'  '+numberText(progress.best(car,map))+' pts')
   if(outcome?.earned)news.push('+'+numberText(outcome.earned)+' CR')
   el('resultReward').textContent=news.join('  /  ')
   const note=champion?'Koenigsegg Jesko unlocked':outcome?.unlocked?'Next up  ·  '+stages[progress.cleared].name:

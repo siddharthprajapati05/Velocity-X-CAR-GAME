@@ -63,15 +63,15 @@ test('progress, rewards, drift records, purchases and championship survive reloa
   assert.equal(p.select('audi-r8'),true)
   assert.equal(p.select('audi-r8'),true)
   assert.equal(p.credits,900)
-  assert.ok(p.record(starter,true,100))
-  assert.ok(!p.record(starter,true,90))
+  assert.ok(p.record(starter,'new-york',100))
+  assert.ok(!p.record(starter,'new-york',90))
   const saved=createProgress(storage)
   assert.equal(saved.selected,'audi-r8')
   assert.equal(saved.credits,900)
   assert.equal(saved.cleared,1)
-  assert.equal(saved.best(starter,true),100)
-  assert.equal(saved.best(starter,false),0)
-  assert.equal(saved.best('audi-r8',true),0)
+  assert.equal(saved.best(starter,'new-york'),100)
+  assert.equal(saved.best(starter,'alpine'),0)
+  assert.equal(saved.best('audi-r8','new-york'),0)
   for(let i=1;i<stages.length;i++){
     assert.ok(!saved.owns(prize))
     assert.ok(saved.finish(i,saved.selected,1,stages[i].target??0).unlocked)
@@ -82,9 +82,9 @@ test('progress, rewards, drift records, purchases and championship survive reloa
   assert.equal(champion.count,12)
   assert.equal(createProgress(storage).count,12)
   storage.setItem=()=>{throw Error('storage unavailable')}
-  assert.ok(champion.record(starter,true,1234))
+  assert.ok(champion.record(starter,'new-york',1234))
   assert.equal(champion.saved,false)
-  assert.equal(champion.best(starter,true),1234)
+  assert.equal(champion.best(starter,'new-york'),1234)
 })
 
 test('the starter can clear all six stages with unmodified car physics',()=>{

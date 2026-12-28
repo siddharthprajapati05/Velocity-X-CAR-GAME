@@ -1,7 +1,9 @@
+import { roadPoint,split } from './desert/route.ts'
+import type { Track } from './tracks.ts'
 import { exhaustFlames } from './exhaust-flames.ts'
 import * as T from 'three'
 import { NITRO_TICKS, STEP, type Run } from './driving.ts'
-import { cityPickups, collectNitro, pickups, types, type Kind } from './pickups.ts'
+import { cityPickups, collectNitro, pickups, desertPickups, types, type Kind } from './pickups.ts'
 import { roadHeight } from './trial-route.ts'
 import { reflectionLayer } from './winter-pavement.ts'
 
@@ -54,15 +56,19 @@ function canister(kind:Kind,glow:T.Texture) {
   return group
 }
 
-export function nitroEffects(scene:T.Scene,city=false) {
-  const itemsLayout=city?cityPickups:pickups
+export function nitroEffects(scene:T.Scene,track:Track) {
+  const itemsLayout=track==='desert'?desertPickups:track==='new-york'?cityPickups:pickups
   const glow=glowMap()
   const models={yellow:canister('yellow',glow),blue:canister('blue',glow),red:canister('red',glow)}
   const ring=new T.RingGeometry(0.85,0.96,40).rotateX(-Math.PI/2)
   const items=itemsLayout.map((p,i)=>{
     const group=new T.Group()
     group.name='Nitro '+p.kind+' '+p.metres+'m'
-    group.position.set(p.x,city?cityPickups[i].y:roadHeight(p.x,p.z),p.z)
+    if(track==='desert'){
+      const deck=split(p.metres)===undefined?0:p.lane>0?1:-1
+      const point=roadPoint(p.metres,p.lane,deck)
+      group.position.set(point.x,point.y+.015,point.z)
+    }else group.position.set(p.x,track==='new-york'?cityPickups[i].y:roadHeight(p.x,p.z),p.z)
     group.rotation.y=Math.atan2(p.tangentX,p.tangentZ)
     const marker=new T.Mesh(ring,new T.MeshBasicMaterial({color:p.color}))
     marker.position.y=0.03
@@ -111,7 +117,7 @@ export function nitroEffects(scene:T.Scene,city=false) {
   }
   function draw(run:Run,rig:T.Group,rear:boolean){
     for(const [i,{group,bottle}] of items.entries()){
-      group.visible=!taken.has(i) && Math.hypot(group.position.x-run.x,group.position.z-run.distance)<260
+      group.visible=!taken.has(i) && Math.hypot(group.position.x-rig.position.x,group.position.z-rig.position.z)<260
       if(!group.visible)continue
       bottle.position.y=1.29+0.13*Math.sin(clock*3+i)
       bottle.rotation.y=0.58*Math.sin(clock*2+i)

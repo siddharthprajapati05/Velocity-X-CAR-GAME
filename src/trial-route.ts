@@ -1,3 +1,4 @@
+import { altitude, constrainDesert, desert } from './desert/route.ts'
 import { scoreRush, type Rush } from './rush.ts'
 import { createPath, type Path } from './path.ts'
 import { advanceTraffic, newTraffic, trafficContact } from './nyc/traffic.ts'
@@ -99,7 +100,8 @@ export function moveTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>, in
 }
 
 export function constrainToTrack(run: Run, scrub = false, lap?:Lap, moving=false) {
-  if(lap && lap.path!==alpine) {
+  if(lap?.path===desert)return constrainDesert(run,lap,scrub)
+  if(lap?.path===manhattan) {
     followFork(run,lap,moving,scrub)
     return
   }
@@ -132,7 +134,8 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   if (delta > length / 2) delta -= length
   const previousProgress = trialRun.progress
   trialRun.progress += delta
-  if(trialRun.path!==alpine)updateAltitude(run,trialRun,previousProgress)
+  if(trialRun.path===desert)altitude(run,trialRun,previousProgress)
+  else if(trialRun.path===manhattan)updateAltitude(run,trialRun,previousProgress)
   if (run.result) return
   let base=0
   if (delta>0 && nearest.distanceSquared<(roadLimit-2.3)**2) {

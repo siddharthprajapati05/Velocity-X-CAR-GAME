@@ -159,7 +159,7 @@ dialog dd{text-align:right;font-weight:760}
 .mapEvent{display:grid;justify-items:end;gap:6px}
 #mapSetup{color:#565f6d;font-size:14px;font-weight:580}
 .mapLayout{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(18px,2vw,34px)}
-.mapGrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:.65fr auto repeat(3,1fr);gap:clamp(10px,1.55vh,20px);min-height:clamp(430px,calc(82dvh - 135px),740px)}
+.mapGrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:clamp(10px,1.55vh,20px);min-height:clamp(430px,calc(82dvh - 135px),740px)}
 .mapDivider{grid-column:1/-1;display:flex;align-items:center;gap:14px;color:#555c69;text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:800;margin-top:5px}
 .mapDivider:after{content:"";height:1px;background:#d5d9df;flex:1}
 .summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg?inline')}
@@ -172,7 +172,7 @@ dialog dd{text-align:right;font-weight:760}
 .mapPoster,.mapGrid button{position:relative;isolation:isolate;overflow:hidden;color:white;background-color:#12161d;border-radius:14px}
 .mapPoster:before,.mapGrid button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 30%,#050817da),var(--scene) center/cover}
 .mapGrid button{align-items:end;justify-content:start;text-align:left;padding:clamp(12px,1.2vw,20px);font-size:clamp(18px,1.58vw,27px);font-weight:820;font-style:italic;letter-spacing:-.04em;text-shadow:0 1px 6px #050613aa;line-height:1.1}
-.mapGrid [data-map=alpine]{grid-column:1/-1;align-items:center}
+[data-map=desert]{--scene:url('./map-previews/desert.jpg?inline')}
 .mapGrid [data-map=new-york][aria-pressed=false]:after{content:"8 KM";position:absolute;top:10px;left:10px;font-size:11px;font-weight:800;letter-spacing:.07em;background:#101824ce;border-radius:5px;padding:5px 8px}
 .mapGrid [data-map=alpine]:before{background:linear-gradient(90deg,#05142cca,transparent 86%),var(--scene) center 36%/cover}
 .mapGrid [aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 5px var(--accent)}

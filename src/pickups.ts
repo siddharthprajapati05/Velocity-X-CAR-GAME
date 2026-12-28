@@ -1,3 +1,4 @@
+import { desert, splits } from './desert/route.ts'
 import { HALF_CAR, NITRO_TICKS, type Run } from './driving.ts'
 import { manhattan, forks, bridge } from './nyc/route.ts'
 import { circuitPoint } from './trial-route.ts'
@@ -36,6 +37,21 @@ for(const a of forks)for(const side of [-1,1]){
   const metres=a+110,kind=side===1?'red':'yellow'
   cityPickups.push({...manhattan.circuitPoint(metres,side*5.8),metres,lane:side*5.8,kind,...types[kind],y:side===1?bridge(110).y:0})
 }
+
+const dunes:[number,number,Kind][]=[
+  [50,0,'yellow'],[154,0,'blue'],[1300,0,'yellow'],[1480,-4.4,'blue'],[1650,0,'red'],
+  [1805,0,'blue'],[1980,4.4,'red'],[2190,0,'yellow'],[2390,-4.4,'blue'],[2620,0,'red'],
+  [2810,0,'yellow'],[3090,4.4,'red'],[3290,0,'blue'],[3450,-4.4,'yellow'],
+  [4620,0,'blue'],[4820,-4.4,'red'],[5010,0,'yellow'],[5270,4.4,'blue'],[5450,0,'red'],
+  [5650,0,'blue'],[5910,-4.4,'yellow'],[6150,0,'red'],[6420,4.4,'blue'],[6710,0,'yellow'],
+  [6870,-4.4,'red'],[7180,0,'yellow'],[7510,4.4,'red'],[7780,0,'blue']
+]
+for(const a of splits)for(const side of [-1,1]){
+  dunes.push([a+115,side*5.8,'blue'],[a+385,side*5.8,'yellow'],[a+630,side*5.8,'red'],[a+875,side*5.8,'blue'])
+}
+export const desertPickups=dunes.map(([metres,lane,kind])=>({
+  ...desert.circuitPoint(metres,lane),metres,lane,kind,...types[kind]
+}))
 
 // Test the canister against the actual rotated car footprint each physics tick.
 export function collectNitro(run:Run,progress:number,taken:Set<number>,pickupsList=pickups) {

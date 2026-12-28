@@ -1,3 +1,5 @@
+import { desert, roadPoint, frame as desertFrame, profile as terrain, sideOf, groundStation, shade, splits, ramps, split } from './desert/route.ts'
+import { names } from './tracks.ts'
 import { linkTime, newRush } from './rush.ts'
 import { showResult } from './results.ts'
 import { progress as profile, numberText, places, objective, stages, type Challenge } from './progress.ts'
@@ -27,18 +29,21 @@ type Assets={loadCar:(index:number)=>Promise<Model>,release:(car:T.Group)=>void}
 type Opponent={car:T.Group,rig:T.Group,lamps:ReturnType<typeof vehicleLights>,wheels?:readonly Wheel[]}
 
 
-export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'garage'|'career'|'drift')=>void, circuit:{city?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void}) {
+export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'garage'|'career'|'drift')=>void, circuit:{city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void}) {
   const {scene,sun,city}=circuit
-  const path=city?manhattan:alpine
-  const name=city?'New York':'Alpine Circuit'
-  const shelter=(car:typeof run,lap:Lap)=>city?cover(lap.progress,lap.deck):tunnelCover(car.x,car.distance)
+  const dunes=circuit.desert
+  const map=dunes?'desert':city?'new-york':'alpine'
+  const path=dunes?desert:city?manhattan:alpine
+  const name=names[map]
+  const shelter=(car:typeof run,lap:Lap)=>dunes?shade(lap.progress):city?cover(lap.progress,lap.deck):tunnelCover(car.x,car.distance)
   const camera=new T.PerspectiveCamera(55,1,0.1,1200)
   const rig=new T.Group()
   scene.add(rig)
   const pressed=new Set<string>()
   const sound=engineSound()
-  const effects=driftEffects(scene,city?(x,z)=>ground(path.projectOntoTrial(x,z).meters,trialRun.deck):roadHeight)
-  const nitro=nitroEffects(scene,city)
+  const surface=(x:number,z:number)=>terrain(groundStation(x,z,trialRun.deck).m,trialRun.deck).height
+  const effects=driftEffects(scene,dunes?surface:city?(x,z)=>ground(path.projectOntoTrial(x,z).meters,trialRun.deck):roadHeight)
+  const nitro=nitroEffects(scene,map)
   const drift=el('drift'), points=el('driftPoints')
   const speed=el('speed'), distance=el('distance'), clock=el('clock'), progress=el('progress')
   const message=el('message'), prompt=el('prompt'), score=el('score')
@@ -73,7 +78,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
   function showBest(){
     const target=challenge?.target
     el('bestLabel').textContent=target?'Best score':'Session best'
-    const best=target?profile.best(current.id,!!city):bestTimes.get(bestKey())
+    const best=target?profile.best(current.id,map):bestTimes.get(bestKey())
     el('best').textContent=best?(target?numberText(best)+' pts':best.toFixed(3)+' s'):'—'
   }
 
@@ -81,13 +86,24 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
 
   function updateHUD() {
     if(!finish.hidden)return
-    minimap(run,race?.rivals)
+    if(dunes)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})))
+    else minimap(run,race?.rivals)
     nitro.hud(run)
     const courseLength=Math.round(path.length)
     const meters=T.MathUtils.clamp(run.result?courseLength:trialRun.progress,0,courseLength)
     distance.textContent=String(Math.floor(meters))
     progress.style.transform='scaleX('+meters/courseLength+')'
-    if(city){
+    if(dunes){
+      const hint=el('nyFork')
+      const fork=splits.find(a=>meters>=a-210 && meters<a+1000)
+      const ramp=ramps.find(a=>meters>=a-200 && meters<a)
+      hint.hidden=paused || !run.started || !!run.result || (fork===undefined && !ramp)
+      if(fork!==undefined){
+        const [high,low]=fork===splits[0]?['Canyon Bridge','Gorge']:['Ridge','Oasis Village']
+        hint.textContent=meters<fork?'← '+high+'   ·   '+Math.ceil(fork-meters)+' m   ·   '+low+' →':
+          (trialRun.deck===1?high:low)+'   ·   Merge in '+Math.ceil(fork+1000-meters)+' m'
+      }else if(ramp)hint.textContent='Jump ramp   ·   '+Math.ceil(ramp-meters)+' m'
+    }else if(city){
       const hint=el('nyFork')
       const next=forks.find(a=>meters>=a-190 && meters<a+span)
       hint.hidden=next===undefined || paused || !run.started
@@ -200,7 +216,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     el('continueEvent').onclick=()=>stop(backPage())
     el('exitEvent').onclick=()=>stop()
     el('retryEvent').onclick=restart
-    minimap=createMinimap(city)
+    minimap=createMinimap(map)
     headlights=lightsOn
     viewIndex=0
     current=cars[index]
@@ -221,7 +237,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
 
   function stop(back:'garage'|'career'|'drift'='garage') {
     finish.hidden=true
-    if(city)el('nyFork').hidden=true
+    if(city || dunes)el('nyFork').hidden=true
     sound.stop()
     minimap(run)
     pressed.clear()
@@ -298,7 +314,18 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     }
   }
 
+  function worldRun(car:typeof run,lap:Lap){
+    const m=lap.progress
+    const p=roadPoint(m,sideOf(car.x,car.distance,m),lap.deck)
+    return {...car,x:p.x,distance:p.z,yaw:car.yaw+desertFrame(m,lap.deck).yaw}
+  }
   function positionCar(body:T.Group, car:typeof run,lap:Lap) {
+    if(dunes){
+      const world=worldRun(car,lap)
+      body.position.set(world.x,lap.height+.014,world.distance)
+      body.rotation.set(lap.pitch,world.yaw,car.roll,'YXZ')
+      return
+    }
     const z=car.distance
     const y=city?lap.height:roadHeight(car.x,z)
     const dx=Math.sin(car.yaw)
@@ -339,15 +366,15 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
           advanceTrial(run,trialRun,input)
           nitro.soloStep(run,trialRun.progress)
         }
-        effects.step(run,trialRun.airborne)
+        effects.step(dunes?worldRun(run,trialRun):run,trialRun.airborne)
         // Track the path rather than swinging with every change of wheel angle.
-        cameraYaw+=(run.heading+deckYaw(trialRun)-cameraYaw)*(1-Math.exp(-8*STEP))
+        cameraYaw+=(run.heading+(dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun))-cameraYaw)*(1-Math.exp(-8*STEP))
         cameraRoll+=(run.roll*0.28-cameraRoll)*(1-Math.exp(-7*STEP))
         remainder-=STEP
       }
       if (!finished && run.result) {
         if(!challenge?.target)bestTimes.set(bestKey(),Math.min(bestTimes.get(bestKey())??Infinity,run.result.time))
-        if(challenge)showResult(challenge,current.id,!!city,run.result.time,Math.floor(run.driftScore),trialRun.rush?.peak??1,race?.place??0)
+        if(challenge)showResult(challenge,current.id,map,run.result.time,Math.floor(run.driftScore),trialRun.rush?.peak??1,race?.place??0)
         showBest()
       }
       el('gear').textContent=sound.update(run.speed,input,!!run.result,driftIntensity(run),run.boosting)
@@ -364,12 +391,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     const view=pressed.has('KeyB')?'Rear':views[viewIndex]
     if (cameraName.textContent!==view) cameraName.textContent=view
     const extraFov=nitro.draw(run,rig,view==='Rear')
-    placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,city?trialRun:undefined)
+    placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,city||dunes?trialRun:undefined)
     if(!finish.hidden){
       // Ease into a low rear three-quarter shot while the car rolls to a stop.
       finishTime+=dt
       const angle=(1-Math.exp(-finishTime*.9))*.62
-      placeChaseCamera(camera,rig.position.x,rig.position.z,cameraYaw+angle,0,height,'Chase',city?trialRun:undefined)
+      placeChaseCamera(camera,rig.position.x,rig.position.z,cameraYaw+angle,0,height,'Chase',city||dunes?trialRun:undefined)
       camera.setViewOffset(aspect,1,-aspect*T.MathUtils.clamp((aspect-1)*.26,0,.19),0,aspect,1)
     }else if(camera.view?.enabled)camera.clearViewOffset()
     if (!paused) circuit.weather?.(dt)
@@ -409,6 +436,17 @@ export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,ya
   const forwardX=Math.sin(yaw),forwardZ=Math.cos(yaw)
   let eyeX=x-forwardX*setback+forwardZ*offset,eyeZ=z-forwardZ*setback-forwardX*offset
   // Keep the camera inside the tunnel walls even during a sideways slide.
+  if(lap?.path===desert){
+    const {m,side}=groundStation(eyeX,eyeZ,lap.deck)
+    const deck=split(m)===undefined?0:lap.deck
+    const {height,shift}=terrain(m,deck)
+    const edge=deck?5:10.8
+    const local=T.MathUtils.clamp(side-shift-5.8*deck,-edge,edge)
+    const p=roadPoint(m,local+5.8*deck,deck)
+    camera.position.set(p.x,Math.max(height,lap.height+setback*Math.sin(lap.pitch))+above,p.z)
+    camera.lookAt(x+forwardX*3,lap.height+.48-Math.sin(lap.pitch)*3,z+forwardZ*3)
+    return
+  }
   if(lap){
     const m=manhattan.projectOntoTrial(eyeX,eyeZ).meters
     const center=laneCenter(m,lap.deck)

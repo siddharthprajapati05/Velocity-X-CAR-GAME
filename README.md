@@ -12,7 +12,7 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 
 ## Drift Rush
 
-Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit or New York and finish one lap. Silver requires 125% of the target and gold requires 150%.
+Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit, New York or Desert Mirage and finish one lap. Silver requires 125% of the target and gold requires 150%.
 
 At 30 km/h or faster, hold **Space** and steer into a turn. Keep **W** held to sustain speed. Each 700 base drift points in a chain raises the multiplier by one, up to ×5. Continue sliding or start another slide before the three-second bar empties. Hitting a barrier breaks your chain immediately. You keep the points already earned. The finish screen shows your medal, score, peak multiplier, lap time and personal best for the car and track.
 
@@ -37,7 +37,20 @@ Career progress, credits, purchases, car selection and Drift Rush records save i
 
 **Tokyo**, **London**, **Paris**, **Dubai** and **Rio de Janeiro** are visual previews. [Preview artwork and generation prompts](src/map-previews/README.md)
 
-Select **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+Select **Desert Mirage**, **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+
+## Desert Mirage
+
+Choose your line before each fork. Hold **A** or **←** to move left, or **D** or **→** to move right. The road guides you through the connecting curves as you steer within the selected carriageway. All four combinations share an 8,000 m lap measured along the 3D route. Your own driving distance varies with your line.
+
+| Split | Left | Right | Merge |
+| ---: | --- | --- | ---: |
+| 250 m | Canyon bridge | Winding gorge under the bridge | 1,250 m |
+| 3,550 m | Mountain ridge | Village and palm oasis | 4,550 m |
+
+The sandstone tunnel runs from 1,730 m to 2,730 m. Five of the map’s 44 nitro canisters are inside. Each branch has four, so a single route passes 36 in total. Tap **N** after collecting charge to boost. In Quick Play the other five drivers compete for the same pickups. Carry speed over the striped ramps at 5,730 m and 6,250 m to jump.
+
+[Route geometry](src/desert/route.ts) · [Scene](src/desert/scene.ts) · [Generated artwork and prompts](src/desert/ASSETS.md)
 
 ## Garage
 
@@ -59,7 +72,7 @@ Drive an 8 km lap through a fictional Manhattan at sunset. Leave Times Square, h
 
 Use **A** or **←** to line up on the left for the elevated Skyway. Stay on the right with **D** or **→** for the shorter Lower Rd. Straighten before the split. The game follows the bridge crossover while you steer within the carriageway. Take the striped ramp at speed to jump on each bridge. Both routes count toward the same 8,000 m timing line.
 
-Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on both maps.
+Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on all three maps.
 
 [New York route](src/nyc/route.ts) · [Scenery](src/nyc/city.ts) · [Texture sources and prompts](src/nyc/ASSETS.md)
 

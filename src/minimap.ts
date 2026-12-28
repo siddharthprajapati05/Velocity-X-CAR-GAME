@@ -1,11 +1,12 @@
+import { desert,roadPoint,splits,tunnelStart,tunnelEnd } from './desert/route.ts'
+import type { Track } from './tracks.ts'
 import type { Run } from './driving.ts'
-import type { Race } from './race.ts'
 import { manhattan, tunnels, forks, span } from './nyc/route.ts'
 import { alpine, TUNNEL_LENGTH, TUNNEL_START } from './trial-route.ts'
 
 // A fixed, uniformly scaled overhead view. At the start +Z is ahead and
 // +X is to the driver's left. Sample the same curve used to build the road.
-function projection(path:typeof alpine){
+function projection(path:Pick<typeof alpine,'length'|'circuitPoint'>){
   const route=Array.from({length:path.length/4},(_,i)=>path.circuitPoint(i*4))
   const xs=route.map(p=>p.x), zs=route.map(p=>p.z)
   const left=Math.max(...xs),right=Math.min(...xs)
@@ -30,14 +31,25 @@ function move(node:Element,x:number,y:number) {
   node.setAttribute('transform','translate('+x+' '+y+')')
 }
 
-export function createMinimap(city=false) {
-  const {point,mapPoint,route}=city?projection(manhattan):mountain
-  const {circuitPoint}=city?manhattan:alpine
+export function createMinimap(track:Track='alpine') {
+  const city=track==='new-york'
+  const dunes=track==='desert'
+  const {circuitPoint}=city?manhattan:dunes?desert:alpine
+  const {point,mapPoint,route}=city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
   element('mapRivals').replaceChildren?.()
   element('nearRivals').replaceChildren?.()
-  element('mapRoute').setAttribute('d','M'+route.map(p=>point(p.x,p.z)).join('L')+'Z')
+  const curve=(a:number,b:number,deck:-1|0|1)=>{
+    const coords=[]
+    for(let m=a;m<=b;m+=4){
+      const p=roadPoint(m,deck*5.8,deck)
+      coords.push(point(p.x,p.z))
+    }
+    return 'M'+coords.join('L')
+  }
+  element('mapRoute').setAttribute('d','M'+route.map(p=>point(p.x,p.z)).join('L')+'Z'+
+    (dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):''))
   const ranges=city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
-  element('mapTunnel').setAttribute('d',ranges.map(([a,b])=>{
+  element('mapTunnel').setAttribute('d',dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
     const start=circuitPoint(a),end=circuitPoint(b)
     return 'M'+point(start.x,start.z)+'L'+point(end.x,end.z)
   }).join(''))
@@ -53,7 +65,7 @@ export function createMinimap(city=false) {
     return marker
   }
   const markers:{lap:SVGCircleElement,close:SVGCircleElement}[]=[]
-  return (run:Run,rivals:Race['rivals']=[])=>{
+  return (run:Run,rivals:{run:Run}[]=[])=>{
     const p=mapPoint(run.x,run.distance)
     move(player,p.x,p.y)
     heading.setAttribute('transform','rotate('+(-run.yaw*180/Math.PI)+')')

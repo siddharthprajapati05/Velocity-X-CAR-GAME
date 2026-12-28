@@ -1,3 +1,4 @@
+import { names,type Track } from './tracks.ts'
 import { createCareer } from './career.ts'
 import { stages, numberText, type Challenge } from './progress.ts'
 
@@ -51,11 +52,11 @@ export function createMenu(){
   const career=createCareer(index=>menu.onCar(index),index=>{
     if(page!=='career' || dialog.open || busy || !carReady)return
     const stage=stages[index]
-    menu.onStart(!stage.target,stage.city,{stage:index,target:stage.target})
+    menu.onStart(!stage.target,stage.city?'new-york':'alpine',{stage:index,target:stage.target})
   })
   function updateStart(){
     career.ready(carReady && !busy)
-    const available=poster.dataset.map==='alpine'||poster.dataset.map==='new-york'
+    const available=Object.hasOwn(names,poster.dataset.map??'')
     const playable=available && (mode==='race'||mode==='trial'||mode==='drift')
     start.hidden=!playable
     start.disabled=!playable || !carReady || busy
@@ -90,7 +91,7 @@ export function createMenu(){
   start.onclick=()=>{
     if(page!=='maps' || start.disabled || dialog.open)return
     const challenge=mode==='drift'?{target:Number(previews.drift.choices[choices.get('drift')??0].replace(',',''))}:undefined
-    menu.onStart(mode==='race',poster.dataset.map==='new-york',challenge)
+    menu.onStart(mode==='race',poster.dataset.map as Track,challenge)
   }
   function configure(id:Preview){
     const mode=previews[id]
@@ -173,7 +174,7 @@ export function createMenu(){
     get blocked(){return busy||dialog.open},
     onChange:()=>{},
     onCar:(_index:number)=>{},
-    onStart:(_race:boolean,_city:boolean,_challenge?:Challenge)=>{},
+    onStart:(_race:boolean,_track:Track,_challenge?:Challenge)=>{},
     setBusy(value:boolean){busy=value;el('career').inert=value;updateStart()},
     setCar(name:string){
       for(const label of document.querySelectorAll('[data-car]'))label.textContent=name

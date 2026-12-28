@@ -1,3 +1,4 @@
+import { names,type Track } from './tracks.ts'
 import cars from './cars.json' with {type:'json'}
 
 export const stages=[
@@ -23,7 +24,7 @@ export const prices:Record<string,number>={
   'mclaren-p1':3500,'ferrari-laferrari':4000,'bugatti-chiron':5000
 }
 const storageKey='velocity-x.progress.v1'
-const scoreKey=(car:string,city:boolean)=>car+(city?'-ny':'-alps')
+const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert'})[track]
 const valid=(n:unknown):n is number=>typeof n==='number' && Number.isSafeInteger(n) && n>=0
 
 type SaveStore=Pick<Storage,'getItem'|'setItem'>
@@ -40,8 +41,8 @@ export function createProgress(storage?:SaveStore){
       for(const {id} of cars){
         if((prices[id] && Array.isArray(value.owned) && value.owned.includes(id)) ||
             (id===prize && data.cleared===stages.length))data.owned.push(id)
-        for(const city of [false,true]){
-          const key=scoreKey(id,city)
+        for(const track of Object.keys(names) as Track[]){
+          const key=scoreKey(id,track)
           if(valid(value.bests?.[key]))data.bests[key]=value.bests[key]
         }
       }
@@ -93,9 +94,9 @@ export function createProgress(storage?:SaveStore){
       if(earned)save()
       return {passed,earned,unlocked}
     },
-    best:(car:string,city:boolean)=>data.bests[scoreKey(car,city)]??0,
-    record(car:string,city:boolean,points:number){
-      const key=scoreKey(car,city)
+    best:(car:string,track:Track)=>data.bests[scoreKey(car,track)]??0,
+    record(car:string,track:Track,points:number){
+      const key=scoreKey(car,track)
       if(!valid(points) || points<=(data.bests[key]??0))return false
       data.bests[key]=points
       save()

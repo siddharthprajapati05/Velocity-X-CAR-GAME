@@ -1,3 +1,5 @@
+import { names, type Track } from './tracks'
+import { loadDesert } from './desert/load'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
 import { createMenu } from './menu'
@@ -120,34 +122,36 @@ function garage() {
 
   let driving = false
   let openingTrial = false
-  const drives=new Map<boolean,ReturnType<typeof createTestDrive>>()
-  let city=false
+  const drives=new Map<Track,ReturnType<typeof createTestDrive>>()
+  let track:Track='alpine'
   let test:ReturnType<typeof createTestDrive> | undefined
   const hud = el('hud')
   function changeView(on:boolean,back:'garage'|'career'|'drift'='garage') {
     driving=on
+    renderer.toneMapping=on && track==='desert'?T.NeutralToneMapping:T.NoToneMapping
+    renderer.toneMappingExposure=1
     controls.enabled=!on
     document.body.classList.toggle('driving',on)
     hud.hidden=!on
     if(!on)menu.show(back)
-    canvas.setAttribute('aria-label',on?(city?'New York':'Alpine Circuit'):'3D car preview. Drag to rotate or scroll to zoom.')
+    canvas.setAttribute('aria-label',on?names[track]:'3D car preview. Drag to rotate or scroll to zoom.')
     resize()
   }
-  async function begin(race:boolean,newYork:boolean,challenge?:Challenge) {
+  async function begin(race:boolean,selectedTrack:Track,challenge?:Challenge) {
     if(challenge?.stage!==undefined && cars[current]?.id!==progress.selected)return
     if (!active || driving || openingTrial || menu.blocked) return
     const car = active
     openingTrial = true
     menu.setBusy(true)
     menu.ready(false)
-    city=newYork
-    el('menuStatus').textContent = city?'Loading New York…':'Loading Alpine Circuit…'
+    track=selectedTrack
+    el('menuStatus').textContent = 'Loading '+names[track]+'…'
     try {
-      test=drives.get(city)
+      test=drives.get(track)
       if(!test){
-        const circuit=city?await loadNewYork(renderer):await loadTrialCourse(renderer)
+        const circuit=track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
         test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit)
-        drives.set(city,test)
+        drives.set(track,test)
       }
       if (active === car) {
         el('menuStatus').textContent = ''
@@ -184,7 +188,7 @@ function garage() {
   function resize() {
     const { clientWidth:w, clientHeight:h } = canvas
     if(!w||!h)return
-    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?(city?Math.min(1.25,Math.sqrt(1900000/(w*h))):1.5):2))
+    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?(track!=='alpine'?Math.min(1.25,Math.sqrt(1900000/(w*h))):1.5):2))
     renderer.setSize(w,h,false)
     if (driving) return
     camera.setViewOffset(w,h,w*0.025,0,w,h)
