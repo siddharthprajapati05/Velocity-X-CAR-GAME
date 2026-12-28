@@ -130,7 +130,7 @@ test('upper and lower cars can occupy the same plan position without exchanging 
 test('city time trial updates the split HUD and cameras, retries and restores the garage',async()=>{
   const {createTestDrive}=await import('../src/test-drive.ts')
   const elements=new Map()
-  const element=()=>({style:{},setAttribute(){},replaceChildren(){},appendChild(){}})
+  const element=()=>({style:{},showModal(){},close(){},focus(){},setAttribute(){},replaceChildren(){},appendChild(){}})
   const getElementById=id=>{
     if(!elements.has(id))elements.set(id,element())
     return elements.get(id)
@@ -155,8 +155,10 @@ test('city time trial updates the split HUD and cameras, retries and restores th
   }
   assert.ok(lower)
   assert.equal(renderer.shadowMap.autoUpdate,true)
+  press('Escape')
   press('KeyR')
   assert.equal(getElementById('distance').textContent,'0')
+  press('Escape')
   press('KeyG')
   assert.equal(car.parent,garage)
   assert.equal(getElementById('nyFork').hidden,true)

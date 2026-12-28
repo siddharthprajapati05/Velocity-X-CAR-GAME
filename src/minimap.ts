@@ -1,4 +1,5 @@
-import { caldera,gate,exit } from './caldera/route.ts'
+import { japan } from './japan/route.ts'
+import { caldera,gate,exit,forks as calderaForks,forkPoint,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert,roadPoint,splits,span as desertSpan,tunnelStart,tunnelEnd } from './desert/route.ts'
 import type { Track } from './tracks.ts'
@@ -44,28 +45,29 @@ const setText=(node:Element,value:string)=>{
 // and project marker centres separately so the lightning bolts stay upright.
 function createGPS(track:Track,items:Pickup[]){
   const dunes=track==='desert',city=track==='new-york'
-  const path=track==='caldera'?caldera:track==='harbor'?harbor:dunes?desert:city?manhattan:alpine
-  const branches=dunes?splits:city?forks:[]
-  const size=dunes?desertSpan:span
+  const path=track==='japan'?japan:track==='caldera'?caldera:track==='harbor'?harbor:dunes?desert:city?manhattan:alpine
+  const branches=track==='caldera'?calderaForks:(dunes?splits:city?forks:[])
+    .map(start=>({start,end:start+(dunes?desertSpan:span)}))
   const length=Math.round(path.length)
   function segment(start:number,end:number,deck:Deck){
     const coords=[]
     for(let m=start;m<=end;m+=5){
-      const p=dunes?roadPoint(m,deck*5.8,deck):path.circuitPoint(m,city?laneCenter(m,deck):0)
+      const p=track==='caldera'?forkPoint(m,deck*5.8,deck):dunes?roadPoint(m,deck*5.8,deck):path.circuitPoint(m,city?laneCenter(m,deck):0)
       coords.push((-p.x).toFixed(2)+','+(-p.z).toFixed(2))
     }
     return 'M'+coords.join('L')
   }
   let road='',decks='',from=0
-  for(const at of branches){
-    road+=segment(from,at,0)
-    from=at+size
-    decks+=segment(at,from,-1)+segment(at,from,1)
+  for(const {start,end} of branches){
+    road+=segment(from,start,0)
+    from=end
+    decks+=segment(start,end,-1)+segment(start,end,1)
   }
   element('gpsRoad').setAttribute('d',road+segment(from,length,0))
   element('gpsBranches').setAttribute('d',decks)
   const world=element('gpsWorld'),player=element('gpsHeading')
   const panel=element('mapWindow'),mode=element('mapModeLabel'),percent=element('mapPercent')
+  panel.setAttribute('data-track',track)
   const label=element('turnLabel'),distance=element('turnDistance'),icon=element('turnIcon')
   const holder=element('gpsNitro')
   holder.replaceChildren?.()
@@ -91,14 +93,16 @@ function createGPS(track:Track,items:Pickup[]){
     setText(percent,Math.floor(Math.max(0,Math.min(1,m/length))*100)+'%')
     const upcoming=path.bends.find(b=>m<b.start+b.size)
     const next=upcoming??(nav.looping?path.bends[0]:undefined)
-    const cue=next?(next.turn>0?'Left':'Right'):'Finish'
+    const split=track==='caldera' && branches.find(f=>m>=f.start-145 && m<f.start+12)
+    const cue=split?'Split':next?(next.turn>0?'Left':'Right'):'Finish'
     if(lastCue!==cue){
       lastCue=cue
       setText(label,cue)
-      icon.setAttribute('d',next?'M7 27V15Q7 10 12 10H27M20 3L27 10L20 17':'M6 28V5H26V19H6M16 5V19M6 12H26')
+      icon.setAttribute('d',split?'M16 28V18L5 6M5 15V6H14M16 18L27 6M18 6H27V15':
+        next?'M7 27V15Q7 10 12 10H27M20 3L27 10L20 17':'M6 28V5H26V19H6M16 5V19M6 12H26')
       icon.setAttribute('transform',cue==='Left'?'translate(32 0) scale(-1 1)':'')
     }
-    const ahead=(next?.start??length)+(next && !upcoming?length:0)-m
+    const ahead=split?split.start-m:(next?.start??length)+(next && !upcoming?length:0)-m
     setText(distance,ahead<=0?(next?'Now':'0 m'):Math.ceil(ahead)+' m')
     if(overview)return
 
@@ -123,8 +127,9 @@ export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
   const dunes=track==='desert'
   const port=track==='harbor'
   const volcanic=track==='caldera'
-  const {circuitPoint}=volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
-  const {point,mapPoint,route}=volcanic?projection(caldera):port?projection(harbor):city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
+  const fuji=track==='japan'
+  const {circuitPoint}=fuji?japan:volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
+  const {point,mapPoint,route}=fuji?projection(japan):volcanic?projection(caldera):port?projection(harbor):city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
   element('mapRivals').replaceChildren?.()
   element('nearRivals').replaceChildren?.()
   element('gpsRivals').replaceChildren?.()
@@ -132,14 +137,17 @@ export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
   const curve=(a:number,b:number,deck:-1|0|1)=>{
     const coords=[]
     for(let m=a;m<=b;m+=4){
-      const p=roadPoint(m,deck*5.8,deck)
+      const p=volcanic?forkPoint(m,deck*5.8,deck):roadPoint(m,deck*5.8,deck)
       coords.push(point(p.x,p.z))
     }
     return 'M'+coords.join('L')
   }
-  element('mapRoute').setAttribute('d','M'+route.map(p=>point(p.x,p.z)).join('L')+'Z'+
-    (dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):''))
-  const ranges=volcanic?[[gate,exit]]:port?[]:city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
+  element('mapRoute').setAttribute('d','M'+route.map((base,i)=>{
+    const p=volcanic && forkAt(i*4)?forkPoint(i*4,5.8,1):base
+    return point(p.x,p.z)
+  }).join('L')+'Z'+(volcanic?calderaForks.map(f=>curve(f.start,f.end,-1)).join(''):
+    dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):''))
+  const ranges=volcanic?[[gate,exit]]:port||fuji?[]:city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
   element('mapTunnel').setAttribute('d',dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
     const start=circuitPoint(a),end=circuitPoint(b)
     return 'M'+point(start.x,start.z)+'L'+point(end.x,end.z)

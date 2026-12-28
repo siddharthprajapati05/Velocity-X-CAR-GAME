@@ -1,10 +1,11 @@
-import { elevation } from './caldera/route.ts'
+import { heightAt, pitchAt } from './japan/route.ts'
+import { elevation,forkPoint } from './caldera/route.ts'
 import { roadPoint,split } from './desert/route.ts'
 import type { Track } from './tracks.ts'
 import { exhaustFlames } from './exhaust-flames.ts'
 import * as T from 'three'
 import { NITRO_TICKS, STEP, type Run } from './driving.ts'
-import { calderaPickups, cityPickups, collectNitro, pickups, harborPickups, desertPickups, types, type Kind } from './pickups.ts'
+import { japanPickups, calderaPickups, cityPickups, collectNitro, pickups, harborPickups, desertPickups, types, type Kind } from './pickups.ts'
 import { roadHeight } from './trial-route.ts'
 import { reflectionLayer } from './winter-pavement.ts'
 
@@ -58,19 +59,25 @@ function canister(kind:Kind,glow:T.Texture) {
 }
 
 export function nitroEffects(scene:T.Scene,track:Track) {
-  const itemsLayout=track==='caldera'?calderaPickups:track==='harbor'?harborPickups:track==='desert'?desertPickups:track==='new-york'?cityPickups:pickups
+  const itemsLayout=track==='japan'?japanPickups:track==='caldera'?calderaPickups:track==='harbor'?harborPickups:track==='desert'?desertPickups:track==='new-york'?cityPickups:pickups
   const glow=glowMap()
   const models={yellow:canister('yellow',glow),blue:canister('blue',glow),red:canister('red',glow)}
   const ring=new T.RingGeometry(0.85,0.96,40).rotateX(-Math.PI/2)
   const items=itemsLayout.map((p,i)=>{
     const group=new T.Group()
     group.name='Nitro '+p.kind+' '+p.metres+'m'
-    if(track==='desert'){
+    if(track==='japan'){
+      group.position.set(p.x,heightAt(p.metres)+.01,p.z)
+      group.rotation.order='YXZ'
+      group.rotation.x=pitchAt(p.metres)
+    }else if(track==='desert'){
       const deck=split(p.metres)===undefined?0:p.lane>0?1:-1
       const point=roadPoint(p.metres,p.lane,deck)
       group.position.set(point.x,point.y+.015,point.z)
-    }else if(track==='caldera')group.position.set(p.x,elevation(p.metres)+.015,p.z)
-    else group.position.set(p.x,track==='new-york'?cityPickups[i].y:track==='harbor'?0:roadHeight(p.x,p.z),p.z)
+    }else if(track==='caldera'){
+      const point=forkPoint(p.metres,p.lane,Math.sign(p.lane))
+      group.position.set(point.x,elevation(p.metres)+.015,point.z)
+    }else group.position.set(p.x,track==='new-york'?cityPickups[i].y:track==='harbor'?0:roadHeight(p.x,p.z),p.z)
     group.rotation.y=Math.atan2(p.tangentX,p.tangentZ)
     const marker=new T.Mesh(ring,new T.MeshBasicMaterial({color:p.color}))
     marker.position.y=0.03

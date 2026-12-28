@@ -101,7 +101,7 @@ test('all 44 canisters work, with five in the tunnel and four on each branch',()
 
 test('desert scene clears the asphalt, animates, reflects inside the tunnel and supports driving controls',()=>{
   const nodes=new Map()
-  const node=()=>({style:{},setAttribute(){},appendChild(){},replaceChildren(){}})
+  const node=()=>({style:{},showModal(){},close(){},focus(){},setAttribute(){},appendChild(){},replaceChildren(){}})
   const getElementById=id=>{
     if(!nodes.has(id))nodes.set(id,node())
     return nodes.get(id)
@@ -168,8 +168,10 @@ test('desert scene clears the asphalt, animates, reflects inside the tunnel and 
   }
   assert.ok(+getElementById('distance').textContent>250)
   assert.match(getElementById('nyFork').textContent,/Gorge|Canyon/)
+  press('Escape')
   press('KeyR')
   assert.equal(getElementById('distance').textContent,'0')
+  press('Escape')
   press('KeyG')
   assert.equal(getElementById('nyFork').hidden,true)
 })

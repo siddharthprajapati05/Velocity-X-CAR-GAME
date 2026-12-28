@@ -1,4 +1,5 @@
-import { caldera,launches } from './caldera/route.ts'
+import { japan } from './japan/route.ts'
+import { caldera,launches,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert, splits } from './desert/route.ts'
 import { HALF_CAR, NITRO_TICKS, type Run } from './driving.ts'
@@ -25,6 +26,13 @@ export const pickups=layout.map(([metres,lane,kind])=>({
   ...circuitPoint(metres,lane),metres,lane,kind,...types[kind]
 }))
 
+export const japanPickups=Array.from({length:60},(_,i)=>{
+  const metres=i*200+65
+  const lane=[0,4.4,0,-4.4,0][i%5]
+  const kind:Kind=i%5===4?'red':i%2?'blue':'yellow'
+  return {...japan.circuitPoint(metres,lane),metres,lane,kind,...types[kind]}
+})
+
 const pierLayout:[number,number,Kind][]=[
   [50,0,'yellow'],[148,0,'blue'],[445,-4.4,'red'],[555,0,'yellow'],
   [802,4.4,'blue'],[1060,0,'yellow'],[1270,0,'red'],[1440,-4.4,'blue'],
@@ -38,11 +46,11 @@ export const harborPickups=pierLayout.map(([metres,lane,kind])=>({
 // Leave the flight and landing zones clear. Red canisters lead into the jumps.
 export const calderaPickups=Array.from({length:50},(_,i)=>i*200+50)
   .filter(m=>!launches.some(lip=>m>lip-160 && m<lip+245))
-  .concat(launches.map(lip=>lip-105)).sort((a,b)=>a-b).map((metres,i)=>{
+  .concat(launches.map(lip=>lip-105)).sort((a,b)=>a-b).flatMap((metres,i)=>{
     const approach=launches.includes(metres+105)
-    const lane=approach?0:[0,4.4,0,-4.4][i%4]
+    const lanes=forkAt(metres)?[-5.8,5.8]:[approach?0:[0,4.4,0,-4.4][i%4]]
     const kind:Kind=approach?'red':i%2?'blue':'yellow'
-    return {...caldera.circuitPoint(metres,lane),metres,lane,kind,...types[kind]}
+    return lanes.map(lane=>({...caldera.circuitPoint(metres,lane),metres,lane,kind,...types[kind]}))
   })
 
 const cityLayout:[number,number,Kind][]=[

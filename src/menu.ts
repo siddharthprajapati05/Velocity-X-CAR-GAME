@@ -81,13 +81,16 @@ export function createMenu(){
     el('mapMode').textContent=playable?(id==='race'?'Quick Play':'Time Trial'):previews[id].name
     el('mapSetup').textContent=playable?(id==='race'?'5 opponents':'Solo lap'):el('summaryTitle').textContent
     el('startLabel').textContent=id==='race'?'Start race':id==='drift'?'Start Drift Rush':id==='elimination'?'Start Elimination':'Start time trial'
-    for(const item of maps){
-      item.hidden=id==='elimination'?!Object.hasOwn(names,item.dataset.map!):item.dataset.map==='harbor'
-    }
-    selectMap(maps.find(item=>!item.hidden)!)
+    selectMap(maps[0])
     show('maps')
   }
-  for(const item of maps)item.onclick=()=>selectMap(item)
+  for(const item of maps){
+    if(!Object.hasOwn(names,item.dataset.map!)){
+      item.dataset.preview='true'
+      item.setAttribute('aria-label',item.textContent+' (map preview only)')
+    }
+    item.onclick=()=>selectMap(item)
+  }
   for(const button of buttons('[data-play]'))button.onclick=()=>openMaps(button.dataset.play as EventMode)
   el('browseMaps').onclick=()=>openMaps(page as Preview)
   el('mapBack').onclick=()=>show(mapParent)

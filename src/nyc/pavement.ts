@@ -16,7 +16,7 @@ export function wetDistance(m:number){
   return nearest-50
 }
 
-export function pavement(map:T.Texture,waterfront=false){
+export function pavement(map:T.Texture){
   const material=new T.MeshStandardMaterial({map,roughness:1})
   const mirror=new T.PerspectiveCamera()
   const target=new T.WebGLRenderTarget(448,252)
@@ -24,7 +24,7 @@ export function pavement(map:T.Texture,waterfront=false){
   const altitudes=cars.map(()=>new T.Vector2())
   const reflection={value:0}
   const n={value:0}
-  material.customProgramCacheKey=()=>waterfront?'waterfront':'city'
+  material.customProgramCacheKey=()=>'city'
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{cityMirror:{value:target.texture},reflection,poses:{value:cars},heights:{value:altitudes},n})
     const vary='varying vec3 street; varying vec4 clipPos; varying vec3 zone;\n'
@@ -61,15 +61,6 @@ export function pavement(map:T.Texture,waterfront=false){
         float arrow=step(.49,fract((st.y+abs(st.x-5.8)*.55)/3.5));
         base=mix(vec3(.065),vec3(.98,.45,.04),arrow);
       }
-      ${waterfront?`
-        float line=1.-smoothstep(.08-aa,.08+aa,abs(abs(st.x)-3.35));
-        vec3 neon=st.x>0.?vec3(.005,.9,1.):vec3(1.,.01,.27);
-        base=vec3(.48,.62,.91)*grain*(1.-tracks*.16);
-        base=mix(base,vec3(.8,.89,1.),line*step(.65,fract(st.y/10.))*.8);
-        base=mix(base,neon,1.-smoothstep(.11-aa,.11+aa,abs(abs(st.x)-10.3)));
-        if(abs(st.x)>10.65)base=mix(vec3(.04),neon,step(.5,fract(st.y*.25)));
-        if(st.y<1.6)base=mix(vec3(.012),vec3(.9),mod(floor(st.x/.8)+floor(st.y/.8),2.));
-      `:''}
       diffuseColor.rgb=base;
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -81,7 +72,7 @@ export function pavement(map:T.Texture,waterfront=false){
       vec2 viewUV=clipPos.xy/clipPos.w*vec2(.5,-.5)+.5;
       viewUV.y+=(fine-.08)*.069+.0015*sin(st.y*57.);
       vec3 reflected=texture2D(cityMirror,viewUV).rgb;
-      outgoingLight=mix(outgoingLight,reflected,reflection*${waterfront?'(.15+.26*water)':'water*.19'}*(1.-zone.x)*step(street.y,.02));
+      outgoingLight=mix(outgoingLight,reflected,reflection*water*.19*(1.-zone.x)*step(street.y,.02));
       float shade=0.;
       for(int i=0;i<6;i++){
         if(i>=n) break;
@@ -106,11 +97,11 @@ export function pavement(map:T.Texture,waterfront=false){
       altitudes[i].set(r.position.y,r.userData.braking?1:0)
     })
     reflection.value=0
-    const distance=waterfront?0:wetDistance(progress)
+    const distance=wetDistance(progress)
     if(distance>=140 || rigs[0].position.y>.08)return
     mirrorView(camera,mirror)
-    if(!waterfront)mirror.layers.set(2)
-    mirror.far=waterfront?700:145
+    mirror.layers.set(2)
+    mirror.far=145
     mirror.updateProjectionMatrix()
     const old=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate
     try{

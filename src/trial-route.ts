@@ -1,4 +1,5 @@
-import { advanceCaldera,advanceGlass,caldera,freshGlass } from './caldera/route.ts'
+import { japan, heightAt, pitchAt } from './japan/route.ts'
+import { advanceCaldera,advanceGlass,caldera,followCalderaFork,freshGlass } from './caldera/route.ts'
 import { altitude, constrainDesert, desert } from './desert/route.ts'
 import { scoreRush, type Rush } from './rush.ts'
 import { createPath, type Path } from './path.ts'
@@ -102,6 +103,7 @@ export function moveTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>, in
 }
 
 export function constrainToTrack(run: Run, scrub = false, lap?:Lap, moving=false) {
+  if(lap?.path===caldera)return followCalderaFork(run,lap,scrub)
   if(lap?.path===desert)return constrainDesert(run,lap,scrub)
   if(lap?.path===manhattan) {
     followFork(run,lap,moving,scrub)
@@ -136,7 +138,10 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   if (delta > length / 2) delta -= length
   const previousProgress = trialRun.progress
   trialRun.progress += delta
-  if(trialRun.path===caldera)advanceCaldera(run,trialRun,previousProgress)
+  if(trialRun.path===japan){
+    trialRun.height=heightAt(trialRun.progress)
+    trialRun.pitch=pitchAt(trialRun.progress)
+  }else if(trialRun.path===caldera)advanceCaldera(run,trialRun,previousProgress)
   else if(trialRun.path===desert)altitude(run,trialRun,previousProgress)
   else if(trialRun.path===manhattan)updateAltitude(run,trialRun,previousProgress)
   if (run.result) return

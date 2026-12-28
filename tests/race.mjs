@@ -1,3 +1,5 @@
+import { japan } from '../src/japan/route.ts'
+import { caldera } from '../src/caldera/route.ts'
 import { harbor } from '../src/harbor/route.ts'
 import { desert } from '../src/desert/route.ts'
 import { harborPickups } from '../src/pickups.ts'
@@ -222,7 +224,7 @@ test('player can hold a drift with five opponents on the track',()=>{
 })
 
 test('Elimination ignores staging time, removes last place on the exact tick and freezes the result',()=>{
-  for(const path of [harbor,alpine,manhattan,desert]){
+  for(const path of [harbor,alpine,manhattan,desert,caldera,japan]){
     const player=newRun('bmw-m4')
     const race=newRace(player,newTrialRun(-4,path),'bmw-m4',15)
     for(let i=0;i<120;i++)advanceRace(race,coast)
@@ -238,6 +240,19 @@ test('Elimination ignores staging time, removes last place on the exact tick and
     assert.equal(race.elimination.remaining,0)
     assert.equal(player.speed,0)
   }
+})
+
+test('Neon Harbor Quick Play finishes at the first lap line with all five rivals',()=>{
+  const id='bmw-m4',player=newRun(id),lap=newTrialRun(-4,harbor)
+  const race=newRace(player,lap,id)
+  assert.equal(race.elimination,undefined)
+  for(let i=0;i<120/STEP && !player.result;i++){
+    advanceRace(race,{...gas,steer:steering(player,lap)})
+  }
+  assert.ok(player.result)
+  assert.ok(lap.progress>=harbor.length && lap.progress<harbor.length+1)
+  assert.equal(lap.loops,0)
+  assert.equal(race.rivals.length,5)
 })
 
 test('Neon Harbor loops through five timed rounds and retires one distinct rival per round',()=>{

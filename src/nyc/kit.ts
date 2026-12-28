@@ -23,7 +23,7 @@ export function bearing(m:number){
 }
 type Batch={geo:T.BufferGeometry,mat:T.Material,range:number,poses:T.Matrix4[],colors:number[]}
 const up=new T.Vector3(0,1,0)
-export function district(scene:T.Scene,path=manhattan) {
+export function district(scene:T.Scene,path=manhattan,name=path===manhattan?'NYC':'Harbor') {
   const batches=new Map<string,Batch>()
   const levels:{mesh:T.Mesh,range:number}[]=[]
   let range=310
@@ -66,7 +66,7 @@ export function district(scene:T.Scene,path=manhattan) {
       }
       mesh.receiveShadow=mat instanceof T.MeshStandardMaterial
       mesh.computeBoundingSphere()
-      mesh.name=(path===manhattan?'NYC':'Harbor')+' · '+(mat.name||geo.type)
+      mesh.name=name+' · '+(mat.name||geo.type)
       register(mesh,range,range>=175)
     }
     batches.clear()

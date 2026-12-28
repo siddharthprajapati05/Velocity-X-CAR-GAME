@@ -10,7 +10,11 @@ Use case: stylized-concept. Create one full bleed panoramic landscape image (wid
 
 New York, USA. Low angle on an empty Brooklyn Bridge road, its gothic stone arch and radiating suspension cables framing Lower Manhattan and One World Trade Center in coral and orange sunset light. Dramatic sun through cables, warm rim lights.
 
-## tokyo.jpg
+## japan.jpg
+
+Captured at the start of the playable Japan circuit in Three.js. See [Japan scenery and texture sources](../japan/ASSETS.md).
+
+## tokyo.jpg (retired preview)
 
 Tokyo, Japan. A curving elevated expressway with iconic lit red and white Tokyo Tower and dense high rises at night, saturated electric cyan and magenta reflections on wet tarmac, streaks of light along the edges.
 
@@ -30,14 +34,20 @@ Dubai, United Arab Emirates. Sweeping multi-lane motorway among sculptural glass
 
 Rio de Janeiro, Brazil. Curving oceanfront asphalt road along a palm lined promenade sweeping towards unmistakable Sugarloaf Mountain above turquoise Guanabara Bay. Green tropical vegetation, sunny vivid blue sky with tall clouds, white wave pattern sidewalk.
 
+## harbor-day.jpg
+
+The built-in imagegen tool created the daytime Neon Harbor poster. The [3D course](../harbor/scene.ts) uses the existing [sand and palm textures](../desert/ASSETS.md). The poster prompt follows.
+
+Create a widescreen 16:9 premium arcade racing game map selection background. Photorealistic, natural colors, low road-level view along a broad empty three-lane coastal causeway, matte dry black asphalt with dashed white lane markings sweeping gently right toward a graceful white cable-stayed bridge. Low silver rails allow a clear view of calm blue ocean to the right and a sandy palm-lined beach on the left. A white Ferris wheel with coral gondolas near the center-left by the shore, a couple of distant orange harbor cranes. Soft late morning daylight, airy blue sky with scattered white clouds, subtle shadows. Keep road and landmarks centered for cropping. No glare, no neon lights, no shiny reflections, no wet pavement, no vehicles, people, text, logos or watermarks.
+
 ## harbor.jpg
 
-The built-in imagegen tool generated this standalone poster for Neon Harbor. The race itself uses the [3D harbor scene](../harbor/scene.ts). The full poster prompt follows.
+The built-in imagegen tool generated this earlier dusk poster for Neon Harbor. The race itself uses the [3D harbor scene](../harbor/scene.ts). The full poster prompt follows.
 
 A cinematic wide landscape 16:9 racing game track selection key art, photorealistic low shot looking down the center of a broad empty asphalt racing circuit on a harbor causeway at blue hour. White dashed lane markings, bright turquoise and hot pink illuminated guardrails reflected in the damp dark asphalt, road curves to the right in the distance. Across the dark water, a stunning modern skyline lit up against a luminous coral sunset fading to violet then deep blue overhead. A large glowing pink and cyan Ferris wheel near center-left. Silhouettes of dockside orange gantry cranes on the right. Rich color, crisp believable detail, high-end motorsports photography. No cars, no people, no words, no logos, no overlays, no watermarks.
 
 ## caldera.jpg
 
-Imagegen created the Caldera Run selection poster. The [3D course](../caldera/scene.ts) uses the existing Alpine asphalt and Desert Mirage rock textures. The poster prompt follows.
+Imagegen created the Caldera Run selection poster. The [3D course](../caldera/scene.ts) uses Alpine asphalt and its own [basalt, lava and sky textures](../caldera/ASSETS.md). The poster prompt follows.
 
 Create an original cinematic realistic modern arcade racing game track selection background. Landscape 16:9 wide image. Epic basalt volcanic island at dusk. Low track-level view from a wide unoccupied winding dark glossy asphalt highway with lane dashes, a striped orange ramp and glowing amber rail lamps leading onto an elevated sweeping steel suspension bridge above a vast orange molten lava river. Dominant iconic black erupted stratovolcano in upper center spewing arcs of hot magma, ember-filled ash clouds, orange lava veins cascading down rugged ridges, brilliant golden molten orange cracks in the basalt, atmospheric indigo twilight beyond. High contrast, breathtaking scale, detailed painterly realism, crisp foreground, dramatic orange reflected light on tarmac. Keep focal point centered to also work for a square crop. Absolutely no vehicles or people, letters, labels, logos, text or UI.

@@ -1,4 +1,5 @@
-import { caldera,cover as calderaCover,groundAt,gate,launches,elevation } from './caldera/route.ts'
+import { japan, heightAt } from './japan/route.ts'
+import { caldera,cover as calderaCover,groundAt,gate,launches,elevation,forks as calderaForks,forkYaw,separation } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert, roadPoint, frame as desertFrame, profile as terrain, sideOf, groundStation, shade, splits, ramps, split } from './desert/route.ts'
 import { names } from './tracks.ts'
@@ -35,28 +36,30 @@ const followViews={
 type FollowView = keyof typeof followViews
 function followsCar(view:View):view is FollowView{return Object.hasOwn(followViews,view)}
 const viewKeys = views.map((_,i)=>'Digit'+(i+1))
-const driveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR','KeyG','KeyH','KeyN','KeyM','Escape','KeyC','KeyB','KeyV',...viewKeys])
+const driveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyH','KeyN','KeyM','Escape','KeyC','KeyB','KeyV',...viewKeys])
 type Model={car:T.Group,height:number,wheels?:readonly Wheel[]}
 type Assets={loadCar:(index:number)=>Promise<Model>,release:(car:T.Group)=>void}
 type Opponent={car:T.Group,rig:T.Group,lamps:ReturnType<typeof vehicleLights>,wheels?:readonly Wheel[]}
+export type ReturnPage='home'|'garage'|'career'|'drift'|'elimination'
 
 
-export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'garage'|'career'|'drift'|'elimination')=>void, circuit:{caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void}) {
+export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void}) {
   const {scene,sun,city}=circuit
   const dunes=circuit.desert
   const port=circuit.harbor
   const volcanic=circuit.caldera
-  const map=volcanic?'caldera':port?'harbor':dunes?'desert':city?'new-york':'alpine'
-  const path=volcanic?caldera:port?harbor:dunes?desert:city?manhattan:alpine
+  const fuji=circuit.japan
+  const map=fuji?'japan':volcanic?'caldera':port?'harbor':dunes?'desert':city?'new-york':'alpine'
+  const path=fuji?japan:volcanic?caldera:port?harbor:dunes?desert:city?manhattan:alpine
   const name=names[map]
-  const shelter=(car:typeof run,lap:Lap)=>volcanic?calderaCover(lap.progress):port?0.7:dunes?shade(lap.progress):city?cover(lap.progress,lap.deck):tunnelCover(car.x,car.distance)
+  const shelter=(car:typeof run,lap:Lap)=>volcanic?calderaCover(lap.progress):port||fuji?0:dunes?shade(lap.progress):city?cover(lap.progress,lap.deck):tunnelCover(car.x,car.distance)
   const camera=new T.PerspectiveCamera(55,1,0.1,1200)
   const rig=new T.Group()
   scene.add(rig)
   const pressed=new Set<string>()
   const sound=engineSound()
   const surface=(x:number,z:number)=>terrain(groundStation(x,z,trialRun.deck).m,trialRun.deck).height
-  const effects=driftEffects(scene,volcanic?groundAt:port?()=>0:dunes?surface:city?(x,z)=>ground(path.projectOntoTrial(x,z).meters,trialRun.deck):roadHeight)
+  const effects=driftEffects(scene,fuji?(x,z)=>heightAt(japan.projectOntoTrial(x,z).meters):volcanic?groundAt:port?()=>0:dunes?surface:city?(x,z)=>ground(path.projectOntoTrial(x,z).meters,trialRun.deck):roadHeight)
   const nitro=nitroEffects(scene,map)
   const drift=el('drift'), points=el('driftPoints')
   const speed=el('speed'), distance=el('distance'), clock=el('clock'), progress=el('progress')
@@ -88,6 +91,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
   let challenge:Challenge|undefined
   let finishTime=0
   const finish=el('finish')
+  const pauseMenu=el('pauseMenu') as HTMLDialogElement
+  const restartButton=el('restartDrive') as HTMLButtonElement
   const backPage=()=>challenge?.interval?'elimination':challenge?.stage!==undefined?'career':'drift'
 
   function cycleView(step=1){
@@ -125,7 +130,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
       if(el('knockoutNotice').textContent!==notice)el('knockoutNotice').textContent=notice
     }
     const navigation={looping:!!timer,progress:trialRun.progress,yaw:cameraYaw,overview,taken:nitro.taken}
-    if(dunes)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})),navigation)
+    if(dunes || volcanic)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})),navigation)
     else minimap(run,race?.rivals,navigation)
     nitro.hud(run)
     const courseLength=Math.round(path.length)
@@ -138,10 +143,14 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
       const glass=trialRun.glass!
       const approach=glass.age<0 && meters>gate-170 && meters<gate
       const impact=glass.age>=0 && glass.age<.85 && meters>gate-170
-      hint.hidden=paused || !run.started || !!run.result || !!timer ||
-        (!approach && !impact && !trialRun.airborne && jump===undefined)
-      if(!hint.hidden)hint.textContent=impact?'Glass shattered':approach?'Glass gate   ·   '+Math.ceil(gate-meters)+' m':
-        trialRun.airborne?'Airborne   ·   '+Math.max(0,trialRun.height-elevation(meters)).toFixed(1)+' m':'Jump ramp   ·   '+Math.ceil(jump!-meters)+' m'
+      const fork=calderaForks.find(f=>meters>=f.start-190 && meters<f.end)
+      const message=impact?'Glass shattered':approach?'Glass gate   ·   '+Math.ceil(gate-meters)+' m':
+        trialRun.airborne?'Airborne   ·   '+Math.max(0,trialRun.height-elevation(meters)).toFixed(1)+' m':
+        jump!==undefined?'Jump ramp   ·   '+Math.ceil(jump-meters)+' m':
+        !fork?'':meters<fork.start?'←   Choose a side   ·   '+Math.ceil(fork.start-meters)+' m   →':
+        (trialRun.deck===1?'Left':'Right')+'   ·   Merge in '+Math.ceil(fork.end-meters)+' m'
+      hint.hidden=paused || !run.started || !!run.result || !!timer || !message
+      if(!hint.hidden)hint.textContent=message
     }else if(dunes){
       const hint=el('nyFork')
       const fork=splits.find(a=>meters>=a-210 && meters<a+1000)
@@ -180,20 +189,21 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     position.hidden=!race
     if (race) position.textContent=places[race.place-1]+' / '+race.field.length
     const launch=race && !race.waiting && !race.countdown && run.elapsed<0.75
-    message.hidden=!paused && run.started && !run.result && !launch
+    message.hidden=paused || (run.started && !run.result && !launch)
     el('pauseKeys').hidden=!paused
-    if (paused) {
-      prompt.textContent='Paused'
-      score.textContent=challenge?'Esc to resume  ·  Enter to leave event':'Esc to resume'
-    } else if (loadFailed) {
+    if(paused){
+      restartButton.disabled=loading || loadFailed
+      return
+    }
+    if (loadFailed) {
       prompt.textContent='Could not load the grid'
-      score.textContent='G to return to the garage'
+      score.textContent='Esc, then G to return to the garage'
     } else if (loading && race) {
       prompt.textContent='Loading grid'
       score.textContent=opponents.length+' / '+race.rivals.length+' opponents'
     } else if (run.result) {
       prompt.textContent=(race?places[race.place-1]+' place  ·  ':'')+run.result.time.toFixed(3)+' s'
-      score.textContent='Finish speed '+run.result.kmh.toFixed(1)+' km/h   ·   R to retry'
+      score.textContent='Finish speed '+run.result.kmh.toFixed(1)+' km/h   ·   Esc, then R to retry'
     } else if (race && !race.waiting && (race.countdown || launch)) {
       prompt.textContent=race.countdown ? String(Math.ceil(race.countdown*STEP)) : 'GO!'
       score.textContent=race.countdown?'Hold W or ↑ for launch':name
@@ -204,11 +214,11 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
   }
 
   function restart() {
+    if(paused)closePause()
     finish.hidden=true
     finishTime=0
     pressed.clear()
     tapSteps=0
-    paused=false
     remainder=0
     cameraYaw=cameraRoll=0
     run=newRun(current.id)
@@ -265,6 +275,16 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
 
   function start(index:number,model:Model,raceAssets?:Assets,lightsOn=true,event?:Challenge) {
     challenge=event
+    el('openPause').onclick=pause
+    el('resumeDrive').onclick=resume
+    restartButton.onclick=restart
+    el('returnHome').onclick=()=>stop('home')
+    el('returnGarage').onclick=()=>stop()
+    el('pauseTrack').textContent=name
+    el('pauseEvent').hidden=!event
+    el('pauseEventLabel').textContent='Return to '+({career:'Career',drift:'Drift Rush',elimination:'Elimination'})[backPage()]
+    el('pauseEvent').onclick=()=>stop(backPage())
+    pauseMenu.oncancel=event=>{event.preventDefault();resume()}
     el('continueEvent').onclick=()=>stop(backPage())
     el('exitEvent').onclick=()=>stop()
     el('retryEvent').onclick=restart
@@ -290,7 +310,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     if (race && assets) return loadGrid(race,assets)
   }
 
-  function stop(back:'garage'|'career'|'drift'|'elimination'='garage') {
+  function stop(back:ReturnPage='garage') {
+    if(paused)closePause()
     finish.hidden=true
     if(city || dunes || volcanic)el('nyFork').hidden=true
     sound.stop()
@@ -311,24 +332,55 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     leave(headlights,back)
   }
   function pause() {
-    if(!finish.hidden)return
+    if(paused || !finish.hidden)return
     sound.pause()
     paused=true
     pressed.clear()
     tapSteps=0
     remainder=0
     updateHUD()
+    pauseMenu.showModal()
+    if(!challenge)el('resumeDrive').focus()
+  }
+  function closePause(){
+    paused=false
+    pauseMenu.close()
+    el('pauseKeys').hidden=true
+  }
+  function resume(){
+    if(!paused)return
+    closePause()
+    sound.resume()
+    updateHUD()
   }
   function key(event:KeyboardEvent) {
     const code=event.code
+    if(paused && event.type==='keydown' && !event.metaKey && !event.ctrlKey && !event.altKey){
+      if(code==='Space' && event.target instanceof HTMLButtonElement)return
+      if(code==='KeyR' || code==='KeyG' || code==='Home'){
+        event.preventDefault()
+        if(event.repeat)return
+        if(code==='KeyR'){
+          if(!restartButton.disabled)restart()
+        }else stop(code==='Home'?'home':'garage')
+        return
+      }
+      if(code==='ArrowUp' || code==='ArrowDown'){
+        event.preventDefault()
+        const actions=Array.from(pauseMenu.querySelectorAll<HTMLButtonElement>('button:not([hidden]):enabled'))
+        const index=actions.indexOf(document.activeElement as HTMLButtonElement)
+        const next=code==='ArrowDown'?index+1:(index<0?actions.length:index)-1
+        actions[(next+actions.length)%actions.length].focus()
+        return
+      }
+    }
     if(code==='Enter' && event.type==='keydown' && !event.metaKey && !event.ctrlKey && !event.altKey && challenge && (paused || !finish.hidden)){
       if(event.target instanceof HTMLButtonElement)return
       event.preventDefault()
       if(!event.repeat)stop(backPage())
       return
     }
-    if (!driveKeys.has(code)) return
-    if(!finish.hidden && code!=='KeyR' && code!=='KeyG')return
+    if (!finish.hidden || !driveKeys.has(code)) return
     if(event.type==='keyup') {
       pressed.delete(code)
       return
@@ -350,15 +402,9 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
     } else if (code==='KeyM') {
       sound.toggle()
       updateHUD()
-    } else if (code==='KeyG') stop()
-    else if (code==='KeyR') {
-      if (!loading && !loadFailed) restart()
     } else if (code==='Escape') {
-      if (paused) {
-        sound.resume()
-        paused=false
-        updateHUD()
-      } else pause()
+      if(paused)resume()
+      else pause()
     } else if (!paused) {
       pressed.add(code)
       // Count the minimum tap in physics ticks, independent of frame rate.
@@ -373,21 +419,27 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
 
   function worldRun(car:typeof run,lap:Lap){
     const m=lap.progress
+    if(volcanic){
+      if(!lap.deck)return car
+      const p=caldera.circuitPoint(m)
+      const shift=lap.deck*separation(m)
+      return {...car,x:car.x+p.tangentZ*shift,distance:car.distance-p.tangentX*shift,yaw:car.yaw+forkYaw(m,lap.deck)}
+    }
     const p=roadPoint(m,sideOf(car.x,car.distance,m),lap.deck)
     return {...car,x:p.x,distance:p.z,yaw:car.yaw+desertFrame(m,lap.deck).yaw}
   }
   function positionCar(body:T.Group, car:typeof run,lap:Lap) {
-    if(dunes){
+    if(dunes || (volcanic && lap.deck)){
       const world=worldRun(car,lap)
       body.position.set(world.x,lap.height+.014,world.distance)
       body.rotation.set(lap.pitch,world.yaw,car.roll,'YXZ')
       return
     }
     const z=car.distance
-    const y=volcanic||city||port?lap.height:roadHeight(car.x,z)
+    const y=path!==alpine?lap.height:roadHeight(car.x,z)
     const dx=Math.sin(car.yaw)
     const dz=Math.cos(car.yaw)
-    const pitch=volcanic||city||port?lap.pitch:-Math.atan2(roadHeight(car.x+dx,z+dz)-roadHeight(car.x-dx,z-dz),2)
+    const pitch=path!==alpine?lap.pitch:-Math.atan2(roadHeight(car.x+dx,z+dz)-roadHeight(car.x-dx,z-dz),2)
     body.position.set(car.x,y+0.007,z)
     body.rotation.set(pitch-T.MathUtils.clamp(car.acceleration*0.0013,-0.018,0.016),car.yaw+deckYaw(lap),car.roll,'YXZ')
   }
@@ -433,9 +485,10 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
           const volume=1-Math.min(1,Math.abs(gate-trialRun.progress)/170)
           if(volume>0)sound.shatter(trialRun.glass.breaker===run?1:volume)
         }
-        effects.step(dunes?worldRun(run,trialRun):run,trialRun.airborne)
+        effects.step(dunes || volcanic?worldRun(run,trialRun):run,trialRun.airborne)
         // Track the path rather than swinging with every change of wheel angle.
-        cameraYaw+=(run.heading+(dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun))-cameraYaw)*(1-Math.exp(-8*STEP))
+        const turn=volcanic?forkYaw(trialRun.progress,trialRun.deck):dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun)
+        cameraYaw+=(run.heading+turn-cameraYaw)*(1-Math.exp(-8*STEP))
         cameraRoll+=(run.roll*0.28-cameraRoll)*(1-Math.exp(-7*STEP))
         remainder-=STEP
       }
@@ -446,7 +499,9 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
       }
       if(race?.elimination && run.result){
         if(!finished)sound.pause()
-      }else el('gear').textContent=sound.update(run.speed,input,!!run.result,driftIntensity(run),run.boosting)
+      }else el('gear').textContent=sound.update(run.speed,input,!!run.result,driftIntensity(run),run.boosting,{
+        brakingNow:run.brakingNow,airborne:trialRun.airborne
+      })
       updateHUD()
     }
     renderGrid()
@@ -463,7 +518,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
       el('cameraIndex').textContent=view==='Rear'?'B':String(viewIndex+1)
     }
     const extraFov=nitro.draw(run,rig,view==='Rear')
-    placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,volcanic||city||dunes||port?trialRun:undefined)
+    placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,trialRun)
     const age=trialRun.glass?.breaker===run?trialRun.glass.age:-1
     if(age>=0 && age<.4){
       const kick=Math.exp(-11*age)
@@ -475,7 +530,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:'ga
       // Ease into a low rear three-quarter shot while the car rolls to a stop.
       finishTime+=dt
       const angle=(1-Math.exp(-finishTime*.9))*.62
-      placeChaseCamera(camera,rig.position.x,rig.position.z,cameraYaw+angle,0,height,'Chase',volcanic||city||dunes||port?trialRun:undefined)
+      placeChaseCamera(camera,rig.position.x,rig.position.z,cameraYaw+angle,0,height,'Chase',trialRun)
       camera.setViewOffset(aspect,1,-aspect*T.MathUtils.clamp((aspect-1)*.26,0,.19),0,aspect,1)
     }else if(camera.view?.enabled)camera.clearViewOffset()
     if (!paused) circuit.weather?.(dt)
@@ -515,7 +570,7 @@ export function placeDrivingCamera(camera:T.PerspectiveCamera,view:View,rig:T.Gr
 export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,yaw:number,ratio:number,height:number,view:FollowView='Chase',lap?:Lap) {
   const settings=followViews[view]
   const {offset,aim}=settings
-  const setback=settings.back+ratio*.75
+  const setback=settings.back+ratio*.75+(lap?.path===japan && view==='Chase'?.45:0)
   const above=settings.above+height*settings.bodyScale
   const forwardX=Math.sin(yaw),forwardZ=Math.cos(yaw)
   let eyeX=x-forwardX*setback+forwardZ*offset,eyeZ=z-forwardZ*setback-forwardX*offset
@@ -546,10 +601,24 @@ export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,ya
     return
   }
   const line=(lap?.path??alpine).projectOntoTrial(eyeX,eyeZ)
-  if (line.distanceSquared>100) {
+  if(lap?.path===caldera && lap.deck){
+    const p=caldera.circuitPoint(line.meters,lap.deck*(5.8+separation(line.meters)))
+    const side=(eyeX-p.x)*p.tangentZ-(eyeZ-p.z)*p.tangentX
+    const shift=T.MathUtils.clamp(side,-5,5)-side
+    eyeX+=shift*p.tangentZ
+    eyeZ-=shift*p.tangentX
+  }else if (line.distanceSquared>100) {
     const scale=10/Math.sqrt(line.distanceSquared)
     eyeX=line.x+(eyeX-line.x)*scale
     eyeZ=line.z+(eyeZ-line.z)*scale
+  }
+  if(lap?.path===japan){
+    const ahead=aim??(view==='Chase'?4:5)
+    camera.position.set(eyeX,heightAt(line.meters)+above,eyeZ)
+    // Keep the summit below the lap counter, including for taller cars.
+    const target=view==='Chase'?above-1.48:.55
+    camera.lookAt(x+forwardX*ahead,lap.height+target-Math.sin(lap.pitch)*ahead,z+forwardZ*ahead)
+    return
   }
   if(lap?.path===caldera){
     const y=lap.height

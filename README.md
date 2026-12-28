@@ -14,11 +14,11 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 
 Open **Game modes → Elimination**, pick a 15, 20, 25 or 30-second interval and select **Choose map → Neon Harbor → Start Elimination**. Hold **W** or **↑** through the countdown. The timer starts at GO. Each time it expires, the driver in last place drops out. Stay ahead for five rounds to win. Your position counts distance across all laps, so keep driving past the checkered line.
 
-**Neon Harbor** is exclusive to Elimination. Its 3.2 km loop has eight turns, container cranes, a cable-stayed bridge and 15 shared nitro pickups. Watch the timer for a red last-place warning. You can also play Elimination on Alpine Circuit, New York, Desert Mirage and Caldera Run.
+Watch the timer for a red last-place warning. All six circuits support Elimination.
 
 ## Drift Rush
 
-Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit, New York, Desert Mirage or Caldera Run and finish one lap. Silver requires 125% of the target and gold requires 150%.
+Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick any of the six circuits and finish one lap. Silver requires 125% of the target and gold requires 150%.
 
 At 30 km/h or faster, hold **Space** and steer into a turn. Keep **W** held to sustain speed. Each 700 base drift points in a chain raises the multiplier by one, up to ×5. Continue sliding or start another slide before the three-second bar empties. Hitting a barrier breaks your chain immediately. You keep the points already earned. The finish screen shows your medal, score, peak multiplier, lap time and personal best for the car and track.
 
@@ -35,25 +35,37 @@ Start with the BMW M4. Select **Start event**, then hold **W** to launch. Clear 
 | Summit duel | Alpine Circuit | 2nd or better | 6,000 CR |
 | Manhattan final | New York | 1st | 8,000 CR |
 
-In Career, Drift Rush and Elimination, press **Enter** at the results screen to return to the event menu, **R** to retry or **G** for the garage. During a run, **Esc** then **Enter** leaves the event without awarding credits.
+In Career, Drift Rush and Elimination, press **Enter** at the results screen to return to the event menu or select **Retry** or **Garage**. During a run, **Esc** then **Enter** leaves the event without awarding credits.
 
 Career progress, credits, purchases, car selection and Drift Rush records save in local browser storage. Use the same browser profile and file location to keep your save. If browser storage is blocked, progress lasts for the session.
 
 ## Choose map
 
-**Tokyo**, **London**, **Paris**, **Dubai** and **Rio de Janeiro** are visual previews. [Preview artwork and generation prompts](src/map-previews/README.md)
+**London**, **Paris**, **Dubai** and **Rio de Janeiro** are visual previews. [Preview artwork and generation prompts](src/map-previews/README.md)
 
-Select **Caldera Run**, **Desert Mirage**, **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+Select **Neon Harbor**, **Alpine Circuit**, **New York**, **Desert Mirage**, **Caldera Run** or **Japan** in Quick Play, Time Trial, Drift Rush or Elimination and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+
+## Japan
+
+Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick Play → Japan → Start race** for five opponents. This fictional 12 km loop through the Fuji Five Lakes region has 16 turns and 60 nitro pickups. Leave the lakeshore under pink cherry blossoms, climb through cedar woods to a 68 m ridge, then cross the red bridge and follow the shop-lined road back toward Mount Fuji. Red bands on the asphalt mark the approaches to bends. [Scenery and texture sources](src/japan/ASSETS.md)
+
+## Neon Harbor
+
+Choose **Quick Play → Neon Harbor → Start race** to race along the beach in daylight. The 3.2 km loop has eight turns, 15 nitro pickups and a cable-stayed bridge over the ocean. Follow the white road markings past the Ferris wheel and the container cranes. Shallow puddles dot the asphalt without affecting grip. Look for families under striped umbrellas among the palms and evergreens. The harbour has 29 vessels, including motor yachts by the starting straight and a 269 m cruise ship off the long bridge. Five crane yards hold stacks of corrugated freight containers.
 
 ## Caldera Run
 
 Choose **Quick Play → Caldera Run → Start race** for a 10 km race through eight turns with five rivals. The course is also available in Time Trial, Drift Rush and Elimination. Drive across three elevated bridges over the lava lake. Eruptions, flames and glowing cracks are visual effects and do not slow the car.
 
+Steer left or right before the divider at 1.60, 2.82, 4.58 and 6.26 km. Both routes have nitro pickups and jumps. The roads rejoin at 2.42, 3.64, 5.70 and 7.94 km. The first and last forks cross suspension bridges. The second winds through the cliffs and the third crosses a cable-stayed bridge. Press **V** to see all four splits on the circuit map.
+
 Build speed before each striped ramp. Above 57.6 km/h the car leaves the lip and lands automatically. The seven jumps are at 240, 1,930, 3,150, 4,940, 6,550, 7,440 and 8,590 m. Look for a red nitro pickup 105 m before each jump.
 
-The first tunnel runs from 550 m to 1,180 m. The first car to reach the glass shatters it for everyone. Only that car loses 5 km/h, stopping at zero for slower approaches. Nitro stays active. If you break the glass, you’ll feel a brief camera jolt. If a rival breaks it first, you can drive through at full speed. **R** resets the gate and the pickups.
+The first tunnel runs from 550 m to 1,180 m. The first car to reach the glass shatters it for everyone. Only that car loses 5 km/h, stopping at zero for slower approaches. Nitro stays active. If you break the glass, you’ll feel a brief camera jolt. If a rival breaks it first, you can drive through at full speed. Restarting from the pause menu resets the gate and the pickups.
 
-[Route and jump physics](src/caldera/route.ts) · [Road and bridges](src/caldera/road.ts) · [Volcanoes and lava](src/caldera/eruption.ts) · [Glass](src/caldera/glass.ts)
+Lava moves through branching cracks in the dark asphalt. Firelight plays across the cars as they pass the basalt cliffs. Inside the tunnel the lighting shifts to blue. Scattered wet patches cover about 30% of the road and reflect the cars and nearby lights. The remaining asphalt stays matte. Reflections fade on steep slopes and during jumps to avoid misalignment.
+
+[Route and jump physics](src/caldera/route.ts) · [Road and bridges](src/caldera/road.ts) · [Volcanoes and lava](src/caldera/eruption.ts) · [Glass](src/caldera/glass.ts) · [Texture credits](src/caldera/ASSETS.md)
 
 ## Desert Mirage
 
@@ -103,7 +115,8 @@ Corner assistance uses the bend radius, car handling and available braking dista
 - **Time Trial** or **T** opens the map picker for a solo timed lap.
 - **Quick Play** or **Enter** from the garage or mode selector opens the map picker for a race against five opponents. After starting the race, hold **W** or **↑** through the three-second countdown. The clock starts at GO and your position locks when you cross the finish line.
 - In Quick Play, Elimination and Career races, the five drivers aim for 272–300 km/h on clear straights and brake for bends. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers accelerate harder when chasing and save charge when comfortably ahead.
-- **R** retries the current event. **G** returns to the garage. Best times are tracked separately by car and mode until the page reloads.
+- Press **Esc** or click **Pause** to freeze the race. Choose **Resume**, **Restart**, **Return to Garage** or **Return to Home**. Career, Drift Rush and Elimination also offer a return to the event menu. Use the mouse or press **↑ / ↓** and **Enter** to select an option.
+- While paused, press **R** to restart, **G** for the garage or **Home** to return home. These shortcuts are disabled while driving. Best times are tracked separately by car and mode until the page reloads.
 
 | Laptop key | Action |
 | --- | --- |
@@ -119,9 +132,10 @@ Corner assistance uses the bend radius, car handling and available braking dista
 | B | Hold for rear view |
 | V | Switch between GPS and the full circuit |
 | M | Mute or unmute driving sounds |
-| R | Restart the current race or solo run |
-| Esc | Pause or resume |
-| G | Back to the garage |
+| R | Restart while paused |
+| Esc | Open the pause menu or resume |
+| Home | Return to the home screen while paused |
+| G | Return to the garage while paused |
 
 The headlights start on and brighten inside the tunnel. Brake lights respond to braking, the handbrake and automatic corner slowdown. The foot brake applies up to 20% more braking force at speed and holds at zero for 0.18 seconds before reversing. A new reverse press while stopped responds immediately.
 
@@ -153,7 +167,7 @@ Reach **30 km/h**, then hold **Space** and steer with **A** or **D**. Keep **W**
 
 The rear tyres leave two tracks and a smoke trail. The front wheels countersteer automatically. Forward distance and slide angle earn drift points in every mode. The total stays on the HUD until you restart and does not change the race standings.
 
-Engine, tyre and wind sounds run locally in Web Audio. Starting a drive enables sound. The engine follows simulated RPM through seven gears, with pitch and volume changes during shifts. Pausing silences the drive and returning to the garage stops it.
+Engine, tyre and wind sounds run locally in Web Audio. Accelerating brings out the intake growl, with a brief dip on each upshift. Braking adds tyre friction and a short rise in revs on downshifts. The tyre sound fades as you stop and cuts out during jumps. Press **M** to mute or unmute. Pausing silences the drive and returning to the garage stops it.
 
 Both 3D views raise the upper body to increase each car’s total height by 15% while preserving its footprint. The original GLBs and thumbnail renders remain unchanged.
 

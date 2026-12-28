@@ -1,8 +1,9 @@
-import { advanceGlass,caldera } from './caldera/route.ts'
+import { japan } from './japan/route.ts'
+import { advanceGlass,caldera,forks } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert } from './desert/route.ts'
 import { advanceTraffic, passingLine, trafficContact } from './nyc/traffic.ts'
-import { calderaPickups, cityPickups, desertPickups, harborPickups, collectNitro, pickups } from './pickups.ts'
+import { japanPickups, calderaPickups, cityPickups, desertPickups, harborPickups, collectNitro, pickups } from './pickups.ts'
 import { activateNitro, bounce, contact, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
 import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
@@ -35,7 +36,7 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
       topSpeed:kmh/3.6,changeDuration,avoidance:0,fromOffset:lanes[lane],changeAt:-changeDuration,thinkAt:3.8+0.13*i}
   })
   const field = [{run:player,lap:playerLap},...rivals]
-  const bottles=playerLap.path===caldera?calderaPickups:playerLap.path===harbor?harborPickups:playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
+  const bottles=playerLap.path===japan?japanPickups:playerLap.path===caldera?calderaPickups:playerLap.path===harbor?harborPickups:playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
   const ticks=interval?Math.round(interval/STEP):0
   const elimination=ticks?{ticks,remaining:ticks,lastOut:'',elapsed:0}:undefined
   return {player,rivals,field,elimination,bottles,taken:new Set<number>(),countdown:Math.round(3/STEP),waiting:true,place:field.length}
@@ -154,8 +155,12 @@ function driver(rival:Rival,race:Race):Input {
   // The curb lane on the lower road belongs to ambient traffic.
   const lane=laneOffset(rival)
   const spacing=lap.deck===-1 && lap.path===manhattan ? .26 : .49
-  const center=lap.path===desert?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
-  const offset=lap.deck ? center+lane*spacing : lane
+  const center=lap.path===desert || lap.path===caldera?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
+  let offset=lap.deck ? center+lane*spacing : lane
+  if(lap.path===caldera && !lap.deck && forks.some(f=>f.start>lap.progress && f.start-lap.progress<95)){
+    const side=Math.abs(lane)>1?Math.sign(lane):rival.slot%2?1:-1
+    offset=side*5.8+lane*spacing
+  }
   // Blend around moving city traffic without snapping the steering target.
   const correction=passingLine(lap,offset)-offset
   rival.avoidance+=Math.max(-8*STEP,Math.min(8*STEP,correction-rival.avoidance))

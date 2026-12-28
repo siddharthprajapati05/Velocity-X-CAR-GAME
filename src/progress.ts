@@ -24,7 +24,7 @@ export const prices:Record<string,number>={
   'mclaren-p1':3500,'ferrari-laferrari':4000,'bugatti-chiron':5000
 }
 const storageKey='velocity-x.progress.v1'
-const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert',harbor:'-harbor',caldera:'-caldera'})[track]
+const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert',harbor:'-harbor',caldera:'-caldera',japan:'-japan'})[track]
 const valid=(n:unknown):n is number=>typeof n==='number' && Number.isSafeInteger(n) && n>=0
 
 type SaveStore=Pick<Storage,'getItem'|'setItem'>

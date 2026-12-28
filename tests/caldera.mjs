@@ -1,20 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {caldera,gate,exit,launches,bridges,elevation,advanceGlass} from '../src/caldera/route.ts'
+import {caldera,gate,exit,launches,bridges,elevation,advanceGlass,forks,forkPoint,separation,forkYaw} from '../src/caldera/route.ts'
 import {buildCaldera} from '../src/caldera/scene.ts'
 import {newRun,HALF_CAR,STEP,activateNitro} from '../src/driving.ts'
-import {newTrialRun,advanceTrial} from '../src/trial-route.ts'
+import {newTrialRun,advanceTrial,constrainToTrack} from '../src/trial-route.ts'
 import {newRace,advanceRace} from '../src/race.ts'
 import {calderaPickups} from '../src/pickups.ts'
 import {placeDrivingCamera} from '../src/test-drive.ts'
+import {reflectionLayer} from '../src/winter-pavement.ts'
 
 const id='bmw-m4'
 const gas={throttle:true,brake:false,handbrake:false,steer:0}
 
 function testTrack(){
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
-  return buildCaldera(new T.Texture(),new T.Texture())
+  return buildCaldera(new T.Texture(),new T.Texture(),new T.Texture(),new T.Texture())
 }
 
 test('volcano slopes clear the full road width throughout Caldera Run',()=>{
@@ -37,7 +38,17 @@ test('volcano slopes clear the full road width throughout Caldera Run',()=>{
       strips.push({box,metres:uv.getY(i)})
     }
   }
-  assert.equal(strips.length*2,caldera.length)
+  assert.equal(new Set(strips.map(s=>s.metres)).size*2,caldera.length)
+  for(const {start,end} of forks){
+    for(let m=start;m<end;m+=2){
+      const decks=strips.filter(s=>s.metres===m)
+      assert.equal(decks.length,2)
+      for(const side of [-1,1]){
+        const p=forkPoint(m,side*5.8,side)
+        assert.ok(decks.some(s=>s.box.distanceToPoint(new T.Vector3(p.x,elevation(m)+.1,p.z))<.001))
+      }
+    }
+  }
   const face=new T.Triangle(),bounds=new T.Box3()
   for(const cone of cones){
     const geo=cone.geometry
@@ -55,6 +66,96 @@ test('volcano slopes clear the full road width throughout Caldera Run',()=>{
       }
     }
   }
+})
+
+test('all four forks carry both sides through jumps, separate the cars and reopen the full width',()=>{
+  assert.equal(forks.length,4)
+  for(const {start,end,spread} of forks){
+    const middle=(start+end)/2
+    assert.equal(separation(start),0)
+    assert.equal(separation(end),0)
+    assert.equal(separation(middle),spread)
+    const pickups=calderaPickups.filter(p=>p.metres>=start && p.metres<end)
+    assert.ok(pickups.length)
+    for(const p of pickups)assert.ok(pickups.some(q=>p.metres===q.metres && p.lane===-q.lane && p!==q))
+    for(const deck of [-1,1]){
+      const lap=newTrialRun(start-5,caldera),run=newRun(id)
+      const p=caldera.circuitPoint(lap.progress,deck*5.8)
+      run.x=p.x
+      run.distance=p.z
+      run.heading=run.yaw=Math.atan2(p.tangentX,p.tangentZ)
+      run.speed=70
+      let airborne=false
+      for(let tick=0;tick<40/STEP && lap.progress<end+4;tick++){
+        advanceTrial(run,lap,gas)
+        assert.equal(lap.deck,lap.progress>=start && lap.progress<end?deck:0)
+        assert.ok(!lap.barrier)
+        if(lap.airborne){
+          airborne=true
+          assert.ok(Math.abs(forkYaw(lap.progress,deck))<1e-6)
+        }
+      }
+      assert.ok(airborne && lap.progress>end && lap.deck===0)
+      // An impact cannot move the car through a central guardrail.
+      const q=caldera.circuitPoint(middle,-deck*4)
+      lap.progress=middle
+      lap.deck=deck
+      run.x=q.x
+      run.distance=q.z
+      constrainToTrack(run,false,lap)
+      assert.ok(lap.barrier && lap.deck===deck)
+      const edge=caldera.circuitPoint(middle,deck*2.25)
+      assert.ok(Math.hypot(run.x-edge.x,run.distance-edge.z)<1e-6)
+    }
+  }
+})
+
+test('Caldera reserves 30% of the asphalt for reflective patches and leaves the rest matte',()=>{
+  const {scene}=testTrack()
+  const road=scene.getObjectByName('Caldera asphalt')
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+  road.material.onBeforeCompile(shader)
+  const mask=shader.uniforms.patches.value.image.data
+  let wet=0
+  for(const value of mask){
+    assert.ok(value===0 || value===255)
+    if(value===255)wet++
+  }
+  assert.ok(Math.abs(wet/mask.length-.30)<.001)
+})
+
+test('road reflections follow the bridge deck, skip jumps and restore renderer state',()=>{
+  const track=testTrack(),eye=new T.PerspectiveCamera(),rig=new T.Group()
+  const lap=newTrialRun(2100,caldera)
+  const deck=elevation(lap.progress)
+  assert.ok(deck>0)
+  rig.position.y=deck
+  eye.position.y=deck+3
+  const previous=new T.WebGLRenderTarget(1,1)
+  let target=previous,passes=0
+  const renderer={
+    shadowMap:{autoUpdate:true},
+    getRenderTarget(){return target},
+    setRenderTarget(next){target=next},
+    render(scene,mirror){
+      passes++
+      assert.notEqual(target,previous)
+      assert.equal(this.shadowMap.autoUpdate,false)
+      assert.equal(mirror.position.y,deck-3)
+      assert.ok(mirror.layers.isEnabled(reflectionLayer))
+      assert.ok(!mirror.layers.test(scene.getObjectByName('Caldera asphalt').layers))
+      assert.ok(mirror.layers.test(scene.getObjectByName('Road fire').layers))
+      throw new Error('interrupted reflection')
+    }
+  }
+  const prepare=()=>track.prepare(renderer,eye,[rig],lap)
+  assert.throws(prepare,/interrupted reflection/)
+  assert.equal(target,previous)
+  assert.equal(renderer.shadowMap.autoUpdate,true)
+  assert.equal(eye.position.y,deck+3)
+  rig.position.y+=5
+  prepare()
+  assert.equal(passes,1)
 })
 
 test('front bumper breaks glass once, loses only 5 km/h, keeps boost and resets with the run',()=>{
@@ -142,7 +243,7 @@ test('six-car race reaches the finish with one glass impact',()=>{
   let hits=0
   const jumps=new Set()
   for(let i=0;i<260/STEP;i++){
-    const p=caldera.circuitPoint(lap.progress+Math.max(5,run.speed*.31))
+    const p=caldera.circuitPoint(lap.progress+Math.max(5,run.speed*.31),lap.deck*5.8)
     const a=Math.atan2(p.x-run.x,p.z-run.distance)-run.heading
     const steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(a),Math.cos(a))*3.1))
     advanceRace(race,{...gas,steer})
@@ -165,7 +266,8 @@ test('rendered tunnel opens on impact and all camera positions follow road eleva
   const rig=new T.Group(),eye=new T.PerspectiveCamera()
   const player=newRun(id),lap=newTrialRun(-4,caldera)
   const race=newRace(player,lap,id)
-  const prepare=()=>track.prepare({},eye,[rig],lap)
+  const renderer={shadowMap:{autoUpdate:true},getRenderTarget(){},setRenderTarget(){},render(){}}
+  const prepare=()=>track.prepare(renderer,eye,[rig],lap)
   prepare()
   assert.ok(pane.visible && !shards.visible)
   const leader=race.rivals[2]
@@ -186,7 +288,7 @@ test('rendered tunnel opens on impact and all camera positions follow road eleva
   prepare()
   assert.ok(player.speed>59.5 && !pane.visible && !shards.visible)
   assert.equal(lap.glass.breaker,leader.run)
-  track.prepare({},eye,[rig],newTrialRun(-4,caldera))
+  track.prepare(renderer,eye,[rig],newTrialRun(-4,caldera))
   assert.ok(pane.visible && !shards.visible)
   assert.ok(track.scene.getObjectByName('Eruption spray'))
   assert.ok(track.scene.getObjectByName('Road fire'))

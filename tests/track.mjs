@@ -19,6 +19,9 @@ const fields = new Map()
 function hudNode(){
   return {
     style:{},children:[],attributes:{},
+    showModal(){assert.ok(!this.open);this.open=true},
+    close(){this.open=false},
+    focus(){document.activeElement=this},
     setAttribute(key,value){this.attributes[key]=value},
     replaceChildren(){this.children=[]},
     appendChild(child){
@@ -45,6 +48,12 @@ const circuit = {scene:new T.Scene(),sun:new T.DirectionalLight()}
 const drive = createTestDrive(garage,()=>{left=true},circuit)
 function key(code,type='keydown') {
   drive.key({code,type,preventDefault(){}})
+}
+function pauseAndPress(code) {
+  key('Escape')
+  assert.equal(fields.get('pauseMenu').open,true)
+  key(code)
+  assert.equal(fields.get('pauseMenu').open,false)
 }
 let scene, camera
 const renderer = {
@@ -86,18 +95,90 @@ test('drive, pause, reset and return to garage for all 12 selections',()=>{
     const elapsed=label('clock')
     frame(1)
     assert.equal(label('clock'),elapsed)
-    assert.equal(label('prompt'),'Paused')
+    assert.equal(fields.get('pauseMenu').open,true)
     assert.equal(fields.get('pauseKeys').hidden,false)
     key('Escape')
     assert.equal(fields.get('pauseKeys').hidden,true)
-    key('KeyR')
+    assert.equal(fields.get('pauseMenu').open,false)
+    pauseAndPress('KeyR')
     frame()
     assert.equal(label('clock'),'0.000')
-    key('KeyG')
+    pauseAndPress('KeyG')
     assert.ok(left)
     assert.equal(car.parent,garage)
     garage.remove(car)
   }
+})
+
+test('restart, garage and home shortcuts cannot interrupt a countdown or active race',async()=>{
+  const model={car:new T.Group(),height:1.25}
+  const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
+  left=false
+  await drive.start(0,model,grid)
+  key('KeyW')
+  frame(.5)
+  for(const code of ['KeyR','KeyG','Home'])key(code)
+  frame(1)
+  assert.equal(label('prompt'),'2')
+  assert.equal(left,false)
+  frame(3)
+  const before=+label('clock')
+  assert.ok(before>0)
+  for(const code of ['KeyR','KeyG','Home'])key(code)
+  frame(.25)
+  assert.ok(+label('clock')>before)
+  assert.equal(left,false)
+  key('Escape')
+  for(const code of ['KeyR','KeyG','Home']){
+    drive.key({code,type:'keydown',repeat:true,preventDefault(){}})
+    assert.equal(fields.get('pauseMenu').open,true)
+  }
+  key('KeyR')
+  assert.equal(label('clock'),'0.000')
+  assert.equal(left,false)
+  pauseAndPress('KeyG')
+  assert.equal(left,true)
+  garage.remove(model.car)
+})
+
+test('pause actions resume, restart and return to the selected menu without leaving a dialog open',()=>{
+  const pages=[]
+  const session=createTestDrive(garage,(_,page)=>pages.push(page),{scene:new T.Scene(),sun:new T.DirectionalLight()})
+  const model={car:new T.Group(),height:1.25}
+  const press=code=>session.key({code,type:'keydown',preventDefault(){}})
+  const click=id=>fields.get(id).onclick()
+  const tick=()=>session.frame(renderer,.05,16/9)
+  session.start(0,model)
+  press('KeyW')
+  tick()
+  const before=label('clock')
+  click('openPause')
+  session.pause()
+  assert.equal(fields.get('pauseEvent').hidden,true)
+  assert.equal(document.activeElement,fields.get('resumeDrive'))
+  tick()
+  assert.equal(label('clock'),before)
+  click('resumeDrive')
+  tick()
+  assert.ok(+label('clock')>+before)
+  press('Escape')
+  click('restartDrive')
+  assert.equal(fields.get('pauseMenu').open,false)
+  assert.equal(label('clock'),'0.000')
+  for(const action of ['returnHome','returnGarage','Home','KeyG','pauseEvent']){
+    if(action!=='returnHome')session.start(0,model,undefined,true,{target:30000})
+    press('Escape')
+    if(action==='pauseEvent'){
+      assert.equal(fields.get('pauseEvent').hidden,false)
+      assert.equal(label('pauseEventLabel'),'Return to Drift Rush')
+    }
+    if(action==='KeyG' || action==='Home')press(action)
+    else click(action)
+    assert.equal(fields.get('pauseMenu').open,false)
+    assert.equal(model.car.parent,garage)
+  }
+  assert.deepEqual(pages,['home','garage','home','garage','drift'])
+  garage.remove(model.car)
 })
 
 test('nine distinct camera positions can be selected mid-drive and rear view is temporary',()=>{
@@ -135,7 +216,7 @@ test('nine distinct camera positions can be selected mid-drive and rear view is 
   frame()
   assert.equal(label('cameraName'),'Chase')
   assert.ok(+label('speed')>speed)
-  key('KeyG')
+  pauseAndPress('KeyG')
   garage.remove(car)
 })
 
@@ -153,12 +234,12 @@ test('GPS follows the first bend, hides spent nitro, switches maps and resets on
   assert.equal(bolt.style.display,'none')
   key('KeyV')
   assert.equal(label('mapModeLabel'),'Circuit')
-  key('KeyR')
+  pauseAndPress('KeyR')
   assert.equal(label('mapPercent'),'0%')
   fields.get('changeMap').onclick()
   assert.equal(label('mapModeLabel'),'GPS')
   assert.equal(bolt.style.display,'')
-  key('KeyG')
+  pauseAndPress('KeyG')
   garage.remove(car)
 
   const update=createMinimap(),run=newRun(cars[0].id)
@@ -186,7 +267,7 @@ test('short taps and chase camera stay consistent at 30, 60 and 120 fps',()=>{
     }
     const pose=()=>[car.parent.position.x,car.parent.rotation.y,car.parent.rotation.z,
       camera.position.x,...camera.quaternion.toArray()]
-    key('KeyR')
+    pauseAndPress('KeyR')
     key('KeyW')
     tick(3)
     key('ArrowRight')
@@ -209,7 +290,7 @@ test('short taps and chase camera stay consistent at 30, 60 and 120 fps',()=>{
   const reference=sample(60)
   assert.deepEqual(sample(30),reference)
   assert.deepEqual(sample(120),reference)
-  key('KeyG')
+  pauseAndPress('KeyG')
   garage.remove(car)
 })
 
@@ -376,7 +457,7 @@ test('real car grid, countdown, wheel animation, restart and cleanup', async()=>
     assert.equal(label('prompt'),'3')
     key('Escape')
     frame(4)
-    assert.equal(label('prompt'),'Paused')
+    assert.equal(fields.get('pauseMenu').open,true)
     key('Escape')
     key('KeyW')
     frame(1)
@@ -399,13 +480,13 @@ test('real car grid, countdown, wheel animation, restart and cleanup', async()=>
     frame(.1)
     assert.ok(model.car.parent.position.x>x)
     assert.ok(model.wheels.filter(wheel=>wheel.front).every(wheel=>wheel.pivot.rotation.y>0))
-    key('KeyR')
+    pauseAndPress('KeyR')
     frame()
     assert.equal(label('position'),'6th / 6')
     assert.equal(label('prompt'),'Alpine Circuit')
     assert.deepEqual(markerPosition(player),start)
     checkGrid()
-    key('KeyG')
+    pauseAndPress('KeyG')
     assert.equal(released.length,5)
     assert.ok(released.every(car=>!scene.getObjectById(car.id)))
     assert.equal(model.car.parent,garage)
@@ -414,7 +495,7 @@ test('real car grid, countdown, wheel animation, restart and cleanup', async()=>
     assert.equal(dots.length,0)
     assert.equal(close.length,0)
     assert.ok(fields.get('nearby').hidden)
-    key('KeyG')
+    pauseAndPress('KeyG')
     garage.remove(model.car)
   } finally {draco.dispose()}
 })
@@ -426,14 +507,14 @@ test('switching back during loading releases late models and keeps solo usable',
     loadCar:async()=>({car:new T.Group(),height:1.25}),
     release:c=>released.push(c)
   })
-  key('KeyG')
+  pauseAndPress('KeyG')
   drive.start(1,model)
   await pending
   frame()
   assert.equal(released.length,1)
   assert.ok(fields.get('position').hidden)
   assert.equal(label('prompt'),'Time trial')
-  key('KeyG')
+  pauseAndPress('KeyG')
 })
 
 test('Space activates tyre marks, smoke and points, with pause and restart',()=>{
@@ -459,12 +540,12 @@ test('Space activates tyre marks, smoke and points, with pause and restart',()=>
   frame(1.1)
   assert.ok(!smoke.visible && marks.visible)
   assert.ok(+label('driftPoints')>=points)
-  key('KeyR')
+  pauseAndPress('KeyR')
   frame()
   assert.ok(!marks.visible && !smoke.visible)
   assert.equal(+label('driftPoints'),0)
   assert.ok(fields.get('drift').hidden)
-  key('KeyG')
+  pauseAndPress('KeyG')
   garage.remove(car)
 })
 
@@ -716,11 +797,11 @@ test('one N tap drains charge in real time, with pause, jets and restart in both
     key('KeyW')
     frame(0.4)
     assert.equal(label('nitroPercent'),'50%')
-    key('KeyR')
+    pauseAndPress('KeyR')
     frame()
     assert.ok(yellow.visible && !jets.visible)
     assert.equal(label('nitroPercent'),'0%')
-    key('KeyG')
+    pauseAndPress('KeyG')
     garage.remove(model.car)
   }
 })
@@ -732,7 +813,7 @@ test('nitro input, movement and remaining charge agree at 30, 60 and 120 fps',()
     const tick=seconds=>{
       for(let i=0;i<fps*seconds;i++) drive.frame(renderer,1/fps,16/9)
     }
-    key('KeyR')
+    pauseAndPress('KeyR')
     key('KeyW')
     tick(3.5)
     key('KeyN')
@@ -749,7 +830,7 @@ test('nitro input, movement and remaining charge agree at 30, 60 and 120 fps',()
   const reference=sample(60)
   assert.deepEqual(sample(30),reference)
   assert.deepEqual(sample(120),reference)
-  key('KeyG')
+  pauseAndPress('KeyG')
   garage.remove(model.car)
 })
 
@@ -812,7 +893,7 @@ test('headlights toggle independently of brake lights, including after switching
     key('KeyS','keyup')
     frame()
     assert.ok(!rig.userData.braking && glow.opacity===0)
-    key('KeyG')
+    pauseAndPress('KeyG')
     assert.equal(rig.getObjectByName('Vehicle lights'),undefined)
     garage.remove(model.car)
   }
@@ -866,12 +947,15 @@ test('career and drift finish screens settle once, retain personal bests and res
   assert.equal(progress.cleared,2)
   const best=label('best')
   key('KeyR')
+  key('KeyG')
+  assert.equal(finish.hidden,false)
+  fields.get('retryEvent').onclick()
   frame()
   assert.equal(label('combo'),'×1')
   assert.equal(label('driftPoints'),'0')
   assert.equal(label('best'),best)
   assert.equal(finish.hidden,true)
-  key('KeyG')
+  pauseAndPress('KeyG')
   drive.start(index,model,undefined,true,{target:5000})
   lap(false)
   assert.equal(label('resultTitle'),'Target missed')
@@ -924,7 +1008,7 @@ test('Elimination keeps the HUD and opponent models in sync through pause, cuts,
   assert.equal(label('resultTitle'),'Victory')
   assert.equal(label('resultValue'),'1st place')
   assert.equal(active,1)
-  press('KeyR')
+  fields.get('retryEvent').onclick()
   tick()
   assert.equal(active,6)
   assert.equal(fields.get('mapRivals').children.length,5)
@@ -939,4 +1023,67 @@ test('Elimination keeps the HUD and opponent models in sync through pause, cuts,
   fields.get('continueEvent').onclick()
   assert.equal(back,'elimination')
   garage.remove(model.car)
+})
+
+test('Neon Harbor keeps beach visitors and trees off the course and ships afloat',async()=>{
+  const {coast}=await import('../src/harbor/coast.ts')
+  const {harbor}=await import('../src/harbor/route.ts')
+  const scene=new T.Scene()
+  const step=coast(scene,new T.Texture(),new T.Texture(),new T.Texture())
+  const matrix=new T.Matrix4(),point=new T.Vector3()
+  for(const name of ['Beach families','Striped parasols','Beach palms','Coastal spruce']){
+    const batches=scene.children.filter(child=>child.name==='Harbor · '+name)
+    assert.ok(batches.length>0,name)
+    for(const mesh of batches)for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix)
+      point.setFromMatrixPosition(matrix)
+      assert.ok(harbor.projectOntoTrial(point.x,point.z).distanceSquared>20**2,name)
+    }
+  }
+  const ocean=scene.getObjectByName('Open ocean')
+  const kinds=['Sailboat','Ocean liner','Cruise ship','Motor yacht','Speedboat','Container ship']
+  const fleet=scene.children.filter(child=>kinds.includes(child.name))
+  for(const kind of kinds)assert.ok(fleet.filter(ship=>ship.name===kind).length>=2,kind)
+  assert.ok(fleet.some(ship=>ship.name==='Cruise ship' && new T.Box3().setFromObject(ship).getSize(point).length()>250))
+  assert.equal(fleet.length,scene.getObjectByName('Hull shadows').count)
+  for(const dt of [.25,1,3]){
+    step(dt)
+    const occupied=[]
+    for(const ship of fleet){
+      const bounds=new T.Box3().setFromObject(ship)
+      assert.ok(occupied.every(box=>!box.intersectsBox(bounds)),ship.name+' needs a clear berth')
+      occupied.push(bounds)
+      assert.ok(bounds.min.y<ocean.position.y && bounds.max.y>ocean.position.y)
+      for(let m=0;m<harbor.length;m+=4){
+        const {x,z}=harbor.circuitPoint(m)
+        assert.ok(bounds.distanceToPoint(point.set(x,0,z))>12,ship.name)
+      }
+    }
+  }
+  assert.notEqual(fleet[0].position.y,ocean.position.y)
+  const poses=fleet.map(ship=>ship.matrixWorld.clone())
+  step(0)
+  scene.updateMatrixWorld()
+  assert.deepEqual(fleet.map(ship=>ship.matrixWorld),poses)
+})
+
+test('Neon Harbor dock stacks keep their positions when switching to distant geometry',async()=>{
+  const {containerYard}=await import('../src/harbor/containers.ts')
+  const {harbor}=await import('../src/harbor/route.ts')
+  const matrix=new T.Matrix4(),point=new T.Vector3()
+  for(const m of [475,571,1320,1420,1520]){
+    const yard=containerYard(m,m<700?-1:1)
+    yard.updateMatrixWorld()
+    const [near,far]=yard.levels.map(level=>level.object)
+    assert.ok(near.count>30)
+    assert.equal(far.count,near.count)
+    assert.ok(far.geometry.index.count<near.geometry.index.count)
+    assert.deepEqual(far.instanceMatrix.array,near.instanceMatrix.array)
+    assert.deepEqual(far.instanceColor.array,near.instanceColor.array)
+    for(let i=0;i<near.count;i++){
+      near.getMatrixAt(i,matrix)
+      point.setFromMatrixPosition(matrix).applyMatrix4(yard.matrixWorld)
+      assert.ok(harbor.projectOntoTrial(point.x,point.z).distanceSquared>15**2)
+    }
+  }
 })

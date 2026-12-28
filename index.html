@@ -161,12 +161,12 @@
         <button class="primary" id="startEvent" disabled><span id="startLabel"></span><svg><use href="#arrow"/></svg></button>
       </div>
       <div class="mapGrid" role="group" aria-label="Maps">
-        <button data-map="harbor" data-region="Port district" data-detail="3.2 km · 8 turns · Waterfront at dusk">Neon Harbor</button>
+        <button data-map="harbor" data-region="Port district" data-detail="3.2 km · 8 turns · Beachfront causeway">Neon Harbor</button>
         <button data-map="alpine" data-region="The Alps" data-detail="6 km · 10 turns · 1 km tunnel">Alpine Circuit</button>
         <button data-map="new-york" data-region="United States" data-detail="8 km · Manhattan · 3 bridge splits · Sunset">New York</button>
         <button data-map="desert" data-region="Arabian Desert" data-detail="8 km · Canyon bridge · Oasis · 1 km tunnel">Desert Mirage</button>
-        <button data-map="caldera" data-region="Volcanic islands" data-detail="10 km · 7 jumps · Glass tunnel gate">Caldera Run</button>
-        <button data-map="tokyo" data-region="Japan" data-detail="Tokyo Tower · Neon night">Tokyo</button>
+        <button data-map="caldera" data-region="Volcanic islands" data-detail="10 km · 4 splits · 7 jumps · Glass gate">Caldera Run</button>
+        <button data-map="japan" data-region="Fuji Five Lakes" data-detail="12 km · Mount Fuji · Cherry blossoms · 16 turns">Japan</button>
         <button data-map="london" data-region="United Kingdom" data-detail="Tower Bridge · Rain">London</button>
         <button data-map="paris" data-region="France" data-detail="Seine riverfront · Sunrise">Paris</button>
         <button data-map="dubai" data-region="United Arab Emirates" data-detail="Downtown Dubai · Golden hour">Dubai</button>
@@ -184,8 +184,9 @@
       <dt>Next / previous camera</dt><dd>C / Shift + C</dd>
       <dt>Select camera</dt><dd>1–9</dd><dt>Look back</dt><dd>Hold B</dd>
       <dt>GPS / full circuit</dt><dd>V</dd>
-      <dt>Mute sound</dt><dd>M</dd><dt>Restart</dt><dd>R</dd>
-      <dt>Garage</dt><dd>G</dd><dt>Back or pause</dt><dd>Esc</dd>
+      <dt>Mute sound</dt><dd>M</dd><dt>Back or pause menu</dt><dd>Esc</dd>
+      <dt>Restart while paused</dt><dd>R</dd><dt>Garage while paused</dt><dd>G</dd>
+      <dt>Return home while paused</dt><dd>Home</dd>
     </dl>
   </dialog>
   <div id="menuStatus" role="status"></div>
@@ -263,11 +264,22 @@
     <div id="nyFork" hidden></div>
     <div id="message" role="status">
       <strong id="prompt"></strong><span id="score"></span>
+    </div>
+    <dialog id="pauseMenu" aria-labelledby="pauseTitle" aria-describedby="pauseTrack">
+      <div class="eyebrow"><i></i><span id="pauseTrack"></span></div>
+      <h2 id="pauseTitle" tabindex="-1" autofocus>Paused</h2>
+      <div class="pauseActions">
+        <button id="resumeDrive"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></svg>Resume <kbd>Esc</kbd></button>
+        <button id="restartDrive"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Restart <kbd>R</kbd></button>
+        <button id="pauseEvent" hidden><svg><use href="#flag"/></svg><span id="pauseEventLabel"></span><kbd>Enter</kbd></button>
+        <button id="returnGarage"><svg><use href="#workshop"/></svg>Return to Garage <kbd>G</kbd></button>
+        <button id="returnHome"><svg viewBox="0 0 24 24"><path d="m2 11 10-8 10 8M5 9v12h5v-7h4v7h5V9"/></svg>Return to Home <kbd>Home</kbd></button>
+      </div>
       <div id="pauseKeys" hidden>
         <span><kbd>↑</kbd><kbd>↓</kbd> Gas / brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
         <span><kbd>1–9</kbd> Select camera</span><span><kbd>Shift</kbd> + <kbd>C</kbd> Previous camera</span>
       </div>
-    </div>
+    </dialog>
     <div id="nitro" aria-label="Nitro charge">
       <div class="nitroLabel">
         <kbd>N</kbd><svg viewBox="0 0 16 22" aria-hidden="true"><path fill="currentColor" d="M9 0H16L9 9H15L2 22L6 12H0Z"/></svg>
@@ -288,8 +300,8 @@
         </div>
         <div class="resultActions">
           <button class="primary" id="continueEvent"><span id="continueLabel"></span><svg><use href="#arrow"/></svg></button>
-          <button class="secondary" id="retryEvent">Retry <kbd>R</kbd></button>
-          <button id="exitEvent">Garage <kbd>G</kbd></button>
+          <button class="secondary" id="retryEvent">Retry</button>
+          <button id="exitEvent">Garage</button>
         </div>
       </div>
     </div>
@@ -304,7 +316,7 @@
       <span><kbd>V</kbd> Map</span>
       <span><kbd>H</kbd> <span id="lampLabel">Lights</span></span>
       <span><kbd>M</kbd> <span id="audioLabel">Mute</span></span>
-      <span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span><span><kbd>G</kbd> Garage</span>
+      <button id="openPause" aria-haspopup="dialog"><kbd>Esc</kbd> Pause</button>
     </div>
   </section>
   <script type="module" src="/src/main.ts"></script>
