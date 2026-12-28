@@ -5,6 +5,19 @@ import { medal } from './rush.ts'
 const el=(id:string)=>document.getElementById(id)!
 
 export function showResult(challenge:Challenge,car:string,map:Track,time:number,points:number,peak:number,place:number){
+  if(challenge.interval){
+    const won=place===1
+    el('resultEvent').textContent='Elimination  /  '+names[map]
+    el('resultTitle').textContent=won?'Victory':'Eliminated'
+    el('resultTitle').className=won?'Gold':''
+    el('resultValue').textContent=places[place-1]+' place'
+    el('resultDetail').textContent='Time survived  ·  '+time.toFixed(1)+' s'
+    el('resultReward').textContent=won?'Last driver standing':(6-place)+' of 5 eliminations survived'
+    el('resultNote').textContent=challenge.interval+' seconds per round'
+    el('continueLabel').textContent='Elimination'
+    el('finish').hidden=false
+    return
+  }
   const {stage,target}=challenge
   const track=names[map]
   const record=target && progress.record(car,map,points)

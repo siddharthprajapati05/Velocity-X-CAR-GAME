@@ -9,7 +9,7 @@ export const stages=[
   {name:'Summit duel',city:false,place:2,reward:6000},
   {name:'Manhattan final',city:true,place:1,reward:8000}
 ]
-export type Challenge={stage?:number,target?:number}
+export type Challenge={stage?:number,target?:number,interval?:number}
 export const places=['1st','2nd','3rd','4th','5th','6th']
 const format=new Intl.NumberFormat('en-US')
 export const numberText=(n:number)=>format.format(Math.floor(n))
@@ -24,7 +24,7 @@ export const prices:Record<string,number>={
   'mclaren-p1':3500,'ferrari-laferrari':4000,'bugatti-chiron':5000
 }
 const storageKey='velocity-x.progress.v1'
-const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert'})[track]
+const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert',harbor:'-harbor',caldera:'-caldera'})[track]
 const valid=(n:unknown):n is number=>typeof n==='number' && Number.isSafeInteger(n) && n>=0
 
 type SaveStore=Pick<Storage,'getItem'|'setItem'>

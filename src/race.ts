@@ -1,6 +1,8 @@
+import { advanceGlass,caldera } from './caldera/route.ts'
+import { harbor } from './harbor/route.ts'
 import { desert } from './desert/route.ts'
 import { advanceTraffic, passingLine, trafficContact } from './nyc/traffic.ts'
-import { cityPickups, desertPickups, collectNitro, pickups } from './pickups.ts'
+import { calderaPickups, cityPickups, desertPickups, harborPickups, collectNitro, pickups } from './pickups.ts'
 import { activateNitro, bounce, contact, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
 import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
@@ -17,7 +19,7 @@ const grid = [
 ]
 const idle:Input = {throttle:false,brake:false,handbrake:false,steer:0}
 
-export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id:string) {
+export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id:string,interval?:number) {
   playerLap.progress = -16
   player.distance = playerLap.progress
   const entrants = pool.filter(name=>name!==id)
@@ -29,16 +31,44 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
     run.handling = Math.max(player.handling*0.97,Math.min(player.handling*1.03,run.handling))
     run.x = lanes[lane]
     run.distance = progress
-    return {index,run,lap:newTrialRun(progress,playerLap.path,playerLap.traffic),lane,pace,delay:0.08+0.03*i,
+    return {slot:i,index,run,lap:newTrialRun(progress,playerLap.path,playerLap.traffic,playerLap.glass),lane,pace,delay:0.08+0.03*i,
       topSpeed:kmh/3.6,changeDuration,avoidance:0,fromOffset:lanes[lane],changeAt:-changeDuration,thinkAt:3.8+0.13*i}
   })
   const field = [{run:player,lap:playerLap},...rivals]
-  const bottles=playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
-  return {player,rivals,field,bottles,taken:new Set<number>(),countdown:Math.round(3/STEP),waiting:true,place:field.length}
+  const bottles=playerLap.path===caldera?calderaPickups:playerLap.path===harbor?harborPickups:playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
+  const ticks=interval?Math.round(interval/STEP):0
+  const elimination=ticks?{ticks,remaining:ticks,lastOut:'',elapsed:0}:undefined
+  return {player,rivals,field,elimination,bottles,taken:new Set<number>(),countdown:Math.round(3/STEP),waiting:true,place:field.length}
 }
 
 export type Race = ReturnType<typeof newRace>
 type Entrant = Race['field'][number]
+
+function distance({lap}:Entrant){
+  return lap.loops*lap.path.length+lap.progress
+}
+
+// Keep the original grid slots for rendering and retries. Only survivors
+// participate in subsequent AI decisions, collisions and pickup claims.
+function eliminationStep(race:Race){
+  const {elimination:timer,field,player,rivals}=race
+  if(!timer)return
+  timer.elapsed++
+  const standings=[...field].sort((a,b)=>distance(b)-distance(a))
+  race.place=1+standings.indexOf(field[0])
+  if(--timer.remaining>0)return
+  const last=standings.at(-1)!
+  if(last.run!==player){
+    const i=rivals.findIndex(r=>r.run===last.run)
+    timer.lastOut=cars[rivals[i].index].name
+    rivals.splice(i,1)
+    field.splice(i+1,1)
+  }
+  if(last.run===player || !rivals.length){
+    player.result={time:timer.elapsed*STEP,kmh:player.speed*3.6}
+    player.boosting=false
+  }else timer.remaining=timer.ticks
+}
 
 function lateral(entrant:Entrant) {
   const line = entrant.lap.path.circuitPoint(entrant.lap.progress)
@@ -58,7 +88,7 @@ function laneOffset(rival:Rival){
 function clearLane(rival:Rival,offset:number,field:Entrant[]){
   for(const other of field){
     if(other===rival || Math.abs(other.lap.height-rival.lap.height)>2)continue
-    const gap=other.lap.progress-rival.lap.progress
+    const gap=distance(other)-distance(rival)
     const future=gap+(other.run.speed-rival.run.speed)*(rival.changeDuration+.25)
     if(Math.min(gap,future)>11 || Math.max(gap,future)<-8)continue
     if(Math.abs(lateral(other)-offset)<2.8)return false
@@ -111,14 +141,14 @@ function driver(rival:Rival,race:Race):Input {
   const {run,lap} = rival
   if (run.elapsed < rival.delay || run.result) return idle
   const {field}=race
-  const deficit = field[0].lap.progress-lap.progress
+  const deficit = distance(field[0])-distance(rival)
   const chase = Math.max(0,Math.min(1,(deficit-6)/42))
   const side = lateral(rival)
   let ahead:Entrant|undefined
   for(const other of field){
-    const gap=other.lap.progress-lap.progress
+    const gap=distance(other)-distance(rival)
     if(other===rival || gap<=0 || gap>Math.max(25,run.speed*.85) || Math.abs(other.lap.height-lap.height)>2)continue
-    if(Math.abs(lateral(other)-side)<2.45 && (!ahead || other.lap.progress<ahead.lap.progress))ahead=other
+    if(Math.abs(lateral(other)-side)<2.45 && (!ahead || distance(other)<distance(ahead)))ahead=other
   }
   chooseLane(rival,race,ahead)
   // The curb lane on the lower road belongs to ambient traffic.
@@ -138,7 +168,7 @@ function driver(rival:Rival,race:Race):Input {
   const limit=lap.path.assistedSpeed(lap.progress+2,run,false)
   let speed=Math.min(rival.topSpeed,limit*Math.min(1,rival.pace+.05*chase))
   if(ahead){
-    const gap=ahead.lap.progress-lap.progress
+    const gap=distance(ahead)-distance(rival)
     speed=Math.min(speed,Math.max(0,ahead.run.speed+(gap-5.2)*1.3))
   }
   // Spend power to close a gap, then conserve charge when comfortably ahead.
@@ -171,6 +201,7 @@ function resolveContact({run:a,lap:la}:Entrant,{run:b,lap:lb}:Entrant) {
 }
 
 export function advanceRace(race:Race,input:Input) {
+  if(race.elimination && race.player.result)return
   if (race.waiting) {
     if (!input.throttle) return
     race.waiting=false
@@ -203,10 +234,13 @@ export function advanceRace(race:Race,input:Input) {
     }
     if (!touched) break
   }
-  field.forEach(({run,lap},i)=>finishTrialStep(run,lap,prior[i]))
+  field.forEach(({run,lap},i)=>finishTrialStep(run,lap,prior[i],!!race.elimination))
+  const glass=field[0].lap.glass
+  if(glass)advanceGlass(glass,field,prior)
   const hit=collectNitro(player,field[0].lap.progress,race.taken,race.bottles)
   for(const {run,lap} of rivals)collectNitro(run,lap.progress,race.taken,race.bottles)
-  race.place = 1+rivals.filter(({run,lap})=>player.result
+  if(race.elimination)eliminationStep(race)
+  else race.place = 1+rivals.filter(({run,lap})=>player.result
     ? run.result && run.result.time<player.result.time
     : run.result || lap.progress>field[0].lap.progress).length
   return hit

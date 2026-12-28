@@ -81,6 +81,30 @@ function createMotor(ctx:AudioContext,id:string) {
   let shiftEnd=0
   let lastGear=0
   return {
+    shatter(volume:number){
+      // A short impact followed by many independently decaying glass chips.
+      const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+      const samples=buffer.getChannelData(0)
+      for(let i=0;i<samples.length;i++){
+        const t=i/ctx.sampleRate
+        samples[i]=.65*Math.sin(2*Math.PI*(125*t-110*t*t))*Math.exp(-30*t)
+          +(Math.random()*2-1)*.75*Math.exp(-17*t)
+      }
+      for(let n=0;n<95;n++){
+        const start=Math.floor(ctx.sampleRate*.67*Math.random()**3)
+        const hz=1600+Math.random()*7500
+        for(let i=start;i<Math.min(samples.length,start+ctx.sampleRate*.19);i++){
+          const t=(i-start)/ctx.sampleRate
+          samples[i]+=.12*Math.exp(-34*t)*Math.sin(2*Math.PI*hz*t)
+        }
+      }
+      const source=ctx.createBufferSource()
+      source.buffer=buffer
+      const level=ctx.createGain()
+      level.gain.value=volume
+      source.connect(level).connect(master)
+      source.start()
+    },
     silence() { master.gain.setTargetAtTime(0,ctx.currentTime,0.012) },
     dispose() {
       master.gain.setTargetAtTime(0,ctx.currentTime,0.009)
@@ -119,6 +143,7 @@ export function engineSound() {
   }
   return {
     get label(){return !motor?'Sound off':muted?'Unmute':'Mute'},
+    shatter(volume=1){if(!muted)motor?.shatter(volume)},
     start(id:string) {
       gear=0
       if (typeof AudioContext==='undefined') return

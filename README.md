@@ -8,11 +8,17 @@ Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve
 
 Select **Career** from Home or Game modes to start a six-event season. For a solo score challenge, choose **Game modes → Drift Rush**. All twelve cars remain available outside Career.
 
-**Multiplayer**, **Elimination** and **Speed Trap** are menu previews. Choose a lobby size, elimination interval or checkpoint count, then select **Choose map**. Choices last until you reload. Online matchmaking and gameplay for these three modes are unavailable.
+**Multiplayer** and **Speed Trap** are menu previews. Choose a lobby size or checkpoint count, then select **Choose map**. Choices last until you reload. Online matchmaking and gameplay for these two modes are unavailable.
+
+## Elimination
+
+Open **Game modes → Elimination**, pick a 15, 20, 25 or 30-second interval and select **Choose map → Neon Harbor → Start Elimination**. Hold **W** or **↑** through the countdown. The timer starts at GO. Each time it expires, the driver in last place drops out. Stay ahead for five rounds to win. Your position counts distance across all laps, so keep driving past the checkered line.
+
+**Neon Harbor** is exclusive to Elimination. Its 3.2 km loop has eight turns, container cranes, a cable-stayed bridge and 15 shared nitro pickups. Watch the timer for a red last-place warning. You can also play Elimination on Alpine Circuit, New York, Desert Mirage and Caldera Run.
 
 ## Drift Rush
 
-Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit, New York or Desert Mirage and finish one lap. Silver requires 125% of the target and gold requires 150%.
+Choose a bronze target of 30,000, 35,000, 45,000 or 55,000 points. Pick Alpine Circuit, New York, Desert Mirage or Caldera Run and finish one lap. Silver requires 125% of the target and gold requires 150%.
 
 At 30 km/h or faster, hold **Space** and steer into a turn. Keep **W** held to sustain speed. Each 700 base drift points in a chain raises the multiplier by one, up to ×5. Continue sliding or start another slide before the three-second bar empties. Hitting a barrier breaks your chain immediately. You keep the points already earned. The finish screen shows your medal, score, peak multiplier, lap time and personal best for the car and track.
 
@@ -29,7 +35,7 @@ Start with the BMW M4. Select **Start event**, then hold **W** to launch. Clear 
 | Summit duel | Alpine Circuit | 2nd or better | 6,000 CR |
 | Manhattan final | New York | 1st | 8,000 CR |
 
-In Career and Drift Rush, press **Enter** at the results screen to return to the event menu, **R** to retry or **G** for the garage. During a run, **Esc** then **Enter** leaves the event without awarding credits.
+In Career, Drift Rush and Elimination, press **Enter** at the results screen to return to the event menu, **R** to retry or **G** for the garage. During a run, **Esc** then **Enter** leaves the event without awarding credits.
 
 Career progress, credits, purchases, car selection and Drift Rush records save in local browser storage. Use the same browser profile and file location to keep your save. If browser storage is blocked, progress lasts for the session.
 
@@ -37,7 +43,17 @@ Career progress, credits, purchases, car selection and Drift Rush records save i
 
 **Tokyo**, **London**, **Paris**, **Dubai** and **Rio de Janeiro** are visual previews. [Preview artwork and generation prompts](src/map-previews/README.md)
 
-Select **Desert Mirage**, **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+Select **Caldera Run**, **Desert Mirage**, **New York** or **Alpine Circuit** in Quick Play, Time Trial or Drift Rush and click the start button. You can also press **Enter** when the map screen first opens. **Esc** returns to the previous screen.
+
+## Caldera Run
+
+Choose **Quick Play → Caldera Run → Start race** for a 10 km race through eight turns with five rivals. The course is also available in Time Trial, Drift Rush and Elimination. Drive across three elevated bridges over the lava lake. Eruptions, flames and glowing cracks are visual effects and do not slow the car.
+
+Build speed before each striped ramp. Above 57.6 km/h the car leaves the lip and lands automatically. The seven jumps are at 240, 1,930, 3,150, 4,940, 6,550, 7,440 and 8,590 m. Look for a red nitro pickup 105 m before each jump.
+
+The first tunnel runs from 550 m to 1,180 m. The first car to reach the glass shatters it for everyone. Only that car loses 5 km/h, stopping at zero for slower approaches. Nitro stays active. If you break the glass, you’ll feel a brief camera jolt. If a rival breaks it first, you can drive through at full speed. **R** resets the gate and the pickups.
+
+[Route and jump physics](src/caldera/route.ts) · [Road and bridges](src/caldera/road.ts) · [Volcanoes and lava](src/caldera/eruption.ts) · [Glass](src/caldera/glass.ts)
 
 ## Desert Mirage
 
@@ -72,7 +88,7 @@ Drive an 8 km lap through a fictional Manhattan at sunset. Leave Times Square, h
 
 Use **A** or **←** to line up on the left for the elevated Skyway. Stay on the right with **D** or **→** for the shorter Lower Rd. Straighten before the split. The game follows the bridge crossover while you steer within the carriageway. Take the striped ramp at speed to jump on each bridge. Both routes count toward the same 8,000 m timing line.
 
-Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on all three maps.
+Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on all four maps.
 
 [New York route](src/nyc/route.ts) · [Scenery](src/nyc/city.ts) · [Texture sources and prompts](src/nyc/ASSETS.md)
 
@@ -82,13 +98,11 @@ Race a 6 km lap past snow-covered firs, granite outcrops and a reservoir. Follow
 
 The Atal Tunnel-inspired mountain passage runs from 940 m to 1,940 m. Look for green lane arrows above the entrance. Snow collects across the open road, and meltwater reflects nearby cars, firs and sky. The road stays dry inside the tunnel. Snow and water are visual effects and leave handling unchanged. Contact shadows follow every car, including up and down the bridge ramps.
 
-The top-right minimap shows your car in yellow, opponents in red, the tunnel in dashed blue and the finish line in checks. When another car comes within 90 m, a forward-facing close-up shows nearby cars. Its label gives the current radius in metres.
-
 Corner assistance uses the bend radius, car handling and available braking distance. Hold the turn key through a bend and release it as the road straightens. [Circuit and scenery credits](src/trial-assets/SOURCES.md)
 
 - **Time Trial** or **T** opens the map picker for a solo timed lap.
 - **Quick Play** or **Enter** from the garage or mode selector opens the map picker for a race against five opponents. After starting the race, hold **W** or **↑** through the three-second countdown. The clock starts at GO and your position locks when you cross the finish line.
-- In Quick Play and Career races, the five drivers aim for 272–300 km/h on clear straights and brake for bends. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers accelerate harder when chasing and save charge when comfortably ahead.
+- In Quick Play, Elimination and Career races, the five drivers aim for 272–300 km/h on clear straights and brake for bends. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers accelerate harder when chasing and save charge when comfortably ahead.
 - **R** retries the current event. **G** returns to the garage. Best times are tracked separately by car and mode until the page reloads.
 
 | Laptop key | Action |
@@ -99,14 +113,25 @@ Corner assistance uses the bend radius, car handling and available braking dista
 | A / D or ← / → | Steer |
 | Space | Drift while steering at speed, or use alone as a handbrake |
 | N | Tap once to use stored nitro |
-| C or 1–5 | Cycle cameras or select Chase, Offset, High, Hood or Bumper |
+| C / Shift + C | Next / previous camera |
+| 1–5 | Chase, Offset, High, Hood, Bumper |
+| 6–9 | Low Chase, Roof, Fender, Drone |
 | B | Hold for rear view |
+| V | Switch between GPS and the full circuit |
 | M | Mute or unmute driving sounds |
 | R | Restart the current race or solo run |
 | Esc | Pause or resume |
 | G | Back to the garage |
 
 The headlights start on and brighten inside the tunnel. Brake lights respond to braking, the handbrake and automatic corner slowdown. The foot brake applies up to 20% more braking force at speed and holds at zero for 0.18 seconds before reversing. A new reverse press while stopped responds immediately.
+
+### Cameras and race map
+
+Switch cameras while driving with **C**, **Shift + C** or the number keys. You can also click the camera name at the bottom of the screen. **6** sits close behind the car, **7** looks over the roof, **8** rides beside the left front wheel and **9** looks down on the pack. Release **B** to return to your selected view.
+
+The top-right GPS rotates with your direction of travel. The arrow and distance above it show the next turn, then the finish on the final straight. Coloured lightning bolts mark available nitro and disappear when any racer collects them. Press **V** or click the map footer for the full circuit. Blue dashes mark tunnels and New York bridge sections.
+
+Both maps show your car in yellow, opponents in red, a chequered finish line and the percentage of the lap completed. When a rival comes within 90 m, a separate radar shows nearby opponents and its current radius in metres.
 
 ### Nitro
 

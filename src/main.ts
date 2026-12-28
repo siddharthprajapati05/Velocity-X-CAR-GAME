@@ -1,4 +1,6 @@
 import { names, type Track } from './tracks'
+import { loadCaldera } from './caldera/load'
+import { loadHarbor } from './harbor/load'
 import { loadDesert } from './desert/load'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
@@ -126,7 +128,7 @@ function garage() {
   let track:Track='alpine'
   let test:ReturnType<typeof createTestDrive> | undefined
   const hud = el('hud')
-  function changeView(on:boolean,back:'garage'|'career'|'drift'='garage') {
+  function changeView(on:boolean,back:'garage'|'career'|'drift'|'elimination'='garage') {
     driving=on
     renderer.toneMapping=on && track==='desert'?T.NeutralToneMapping:T.NoToneMapping
     renderer.toneMappingExposure=1
@@ -149,7 +151,7 @@ function garage() {
     try {
       test=drives.get(track)
       if(!test){
-        const circuit=track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
+        const circuit=track==='caldera'?await loadCaldera(renderer):track==='harbor'?await loadHarbor(renderer):track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
         test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit)
         drives.set(track,test)
       }

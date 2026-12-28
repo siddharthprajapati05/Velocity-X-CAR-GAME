@@ -1,7 +1,9 @@
-import { desert,roadPoint,splits,tunnelStart,tunnelEnd } from './desert/route.ts'
+import { caldera,gate,exit } from './caldera/route.ts'
+import { harbor } from './harbor/route.ts'
+import { desert,roadPoint,splits,span as desertSpan,tunnelStart,tunnelEnd } from './desert/route.ts'
 import type { Track } from './tracks.ts'
 import type { Run } from './driving.ts'
-import { manhattan, tunnels, forks, span } from './nyc/route.ts'
+import { laneCenter, manhattan, tunnels, forks, span, type Deck } from './nyc/route.ts'
 import { alpine, TUNNEL_LENGTH, TUNNEL_START } from './trial-route.ts'
 
 // A fixed, uniformly scaled overhead view. At the start +Z is ahead and
@@ -31,13 +33,102 @@ function move(node:Element,x:number,y:number) {
   node.setAttribute('transform','translate('+x+' '+y+')')
 }
 
-export function createMinimap(track:Track='alpine') {
+type Pickup={position:{x:number,z:number},color:number}
+type Navigation={progress:number,yaw:number,overview:boolean,looping?:boolean,taken:ReadonlySet<number>}
+const degrees=180/Math.PI
+const setText=(node:Element,value:string)=>{
+  if(node.textContent!==value)node.textContent=value
+}
+
+// Draw the road once in world metres. Move the entire layer under the player
+// and project marker centres separately so the lightning bolts stay upright.
+function createGPS(track:Track,items:Pickup[]){
+  const dunes=track==='desert',city=track==='new-york'
+  const path=track==='caldera'?caldera:track==='harbor'?harbor:dunes?desert:city?manhattan:alpine
+  const branches=dunes?splits:city?forks:[]
+  const size=dunes?desertSpan:span
+  const length=Math.round(path.length)
+  function segment(start:number,end:number,deck:Deck){
+    const coords=[]
+    for(let m=start;m<=end;m+=5){
+      const p=dunes?roadPoint(m,deck*5.8,deck):path.circuitPoint(m,city?laneCenter(m,deck):0)
+      coords.push((-p.x).toFixed(2)+','+(-p.z).toFixed(2))
+    }
+    return 'M'+coords.join('L')
+  }
+  let road='',decks='',from=0
+  for(const at of branches){
+    road+=segment(from,at,0)
+    from=at+size
+    decks+=segment(at,from,-1)+segment(at,from,1)
+  }
+  element('gpsRoad').setAttribute('d',road+segment(from,length,0))
+  element('gpsBranches').setAttribute('d',decks)
+  const world=element('gpsWorld'),player=element('gpsHeading')
+  const panel=element('mapWindow'),mode=element('mapModeLabel'),percent=element('mapPercent')
+  const label=element('turnLabel'),distance=element('turnDistance'),icon=element('turnIcon')
+  const holder=element('gpsNitro')
+  holder.replaceChildren?.()
+  const bolts=items.map(({position,color})=>{
+    const bolt=document.createElementNS('http://www.w3.org/2000/svg','path')
+    bolt.setAttribute('d','M0 -8H5L1 -1H5L-4 8L-1 2H-5Z')
+    bolt.setAttribute('stroke','#081325')
+    bolt.setAttribute('stroke-width','1.5')
+    bolt.setAttribute('stroke-linejoin','round')
+    bolt.setAttribute('fill','#'+color.toString(16).padStart(6,'0'))
+    holder.appendChild(bolt)
+    return {position,bolt}
+  })
+  let lastMode:boolean|undefined,lastCue=''
+  return (run:Run,rivals:{run:Run}[],markers:{gps:SVGCircleElement}[],nav:Navigation)=>{
+    const {overview,yaw,taken}=nav
+    if(lastMode!==overview){
+      panel.className=overview?'mapWindow overview':'mapWindow'
+      setText(mode,overview?'Circuit':'GPS')
+      lastMode=overview
+    }
+    const m=run.result && !nav.looping?length:nav.progress
+    setText(percent,Math.floor(Math.max(0,Math.min(1,m/length))*100)+'%')
+    const upcoming=path.bends.find(b=>m<b.start+b.size)
+    const next=upcoming??(nav.looping?path.bends[0]:undefined)
+    const cue=next?(next.turn>0?'Left':'Right'):'Finish'
+    if(lastCue!==cue){
+      lastCue=cue
+      setText(label,cue)
+      icon.setAttribute('d',next?'M7 27V15Q7 10 12 10H27M20 3L27 10L20 17':'M6 28V5H26V19H6M16 5V19M6 12H26')
+      icon.setAttribute('transform',cue==='Left'?'translate(32 0) scale(-1 1)':'')
+    }
+    const ahead=(next?.start??length)+(next && !upcoming?length:0)-m
+    setText(distance,ahead<=0?(next?'Now':'0 m'):Math.ceil(ahead)+' m')
+    if(overview)return
+
+    const scale=.72,sin=Math.sin(yaw)*scale,cos=Math.cos(yaw)*scale
+    world.setAttribute('transform',`translate(84 126) rotate(${yaw*degrees}) scale(${scale}) translate(${run.x} ${run.distance})`)
+    player.setAttribute('transform',`rotate(${(yaw-run.yaw)*degrees})`)
+    function place(node:SVGElement,x:number,z:number,removed=false){
+      const dx=run.x-x,dz=run.distance-z
+      const u=84+cos*dx-sin*dz,v=126+sin*dx+cos*dz
+      const visible=!removed && u>=-8 && u<=176 && v>=-8 && v<=184
+      const display=visible?'':'none'
+      if(node.style.display!==display)node.style.display=display
+      if(visible)move(node,u,v)
+    }
+    bolts.forEach(({position,bolt},i)=>place(bolt,position.x,position.z,taken.has(i)))
+    rivals.forEach(({run:r},i)=>place(markers[i].gps,r.x,r.distance))
+  }
+}
+
+export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
   const city=track==='new-york'
   const dunes=track==='desert'
-  const {circuitPoint}=city?manhattan:dunes?desert:alpine
-  const {point,mapPoint,route}=city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
+  const port=track==='harbor'
+  const volcanic=track==='caldera'
+  const {circuitPoint}=volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
+  const {point,mapPoint,route}=volcanic?projection(caldera):port?projection(harbor):city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
   element('mapRivals').replaceChildren?.()
   element('nearRivals').replaceChildren?.()
+  element('gpsRivals').replaceChildren?.()
+  const gps=createGPS(track,items)
   const curve=(a:number,b:number,deck:-1|0|1)=>{
     const coords=[]
     for(let m=a;m<=b;m+=4){
@@ -48,7 +139,7 @@ export function createMinimap(track:Track='alpine') {
   }
   element('mapRoute').setAttribute('d','M'+route.map(p=>point(p.x,p.z)).join('L')+'Z'+
     (dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):''))
-  const ranges=city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
+  const ranges=volcanic?[[gate,exit]]:port?[]:city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
   element('mapTunnel').setAttribute('d',dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
     const start=circuitPoint(a),end=circuitPoint(b)
     return 'M'+point(start.x,start.z)+'L'+point(end.x,end.z)
@@ -64,19 +155,21 @@ export function createMinimap(track:Track='alpine') {
     parent.appendChild(marker)
     return marker
   }
-  const markers:{lap:SVGCircleElement,close:SVGCircleElement}[]=[]
-  return (run:Run,rivals:{run:Run}[]=[])=>{
+  const markers:{lap:SVGCircleElement,close:SVGCircleElement,gps:SVGCircleElement}[]=[]
+  return (run:Run,rivals:{run:Run}[]=[],nav?:Navigation)=>{
     const p=mapPoint(run.x,run.distance)
     move(player,p.x,p.y)
     heading.setAttribute('transform','rotate('+(-run.yaw*180/Math.PI)+')')
     while(markers.length<rivals.length){
-      markers.push({lap:dot(element('mapRivals'),4.4),close:dot(element('nearRivals'),3.9)})
+      markers.push({lap:dot(element('mapRivals'),4.4),close:dot(element('nearRivals'),3.9),gps:dot(element('gpsRivals'),3.7)})
     }
     while(markers.length>rivals.length){
       const marker=markers.pop()!
       marker.lap.remove()
       marker.close.remove()
+      marker.gps.remove()
     }
+    if(nav)gps(run,rivals,markers,nav)
 
     // Preserve exact world positions even across the lap seam, while
     // reversing or sliding laterally. Never spread dots to separate them.

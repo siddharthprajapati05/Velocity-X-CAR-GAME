@@ -1,3 +1,4 @@
+import { advanceCaldera,advanceGlass,caldera,freshGlass } from './caldera/route.ts'
 import { altitude, constrainDesert, desert } from './desert/route.ts'
 import { scoreRush, type Rush } from './rush.ts'
 import { createPath, type Path } from './path.ts'
@@ -37,8 +38,8 @@ export function roadHeight(x:number,z:number) {
   return BRIDGE_HEIGHT*t*t*(3-2*t)
 }
 
-export function newTrialRun(progress=TRIAL_START_Z,path:Path=alpine,traffic=path===manhattan?newTraffic():undefined) {
-  return {progress,path,traffic,barrier:false,rush:undefined as Rush|undefined,deck:0 as Deck,height:0,pitch:0,verticalSpeed:0,airborne:false}
+export function newTrialRun(progress=TRIAL_START_Z,path:Path=alpine,traffic=path===manhattan?newTraffic():undefined,glass=path===caldera?freshGlass():undefined) {
+  return {progress,path,glass,loops:0,traffic,barrier:false,rush:undefined as Rush|undefined,deck:0 as Deck,height:0,pitch:0,verticalSpeed:0,airborne:false}
 }
 export type Lap=ReturnType<typeof newTrialRun>
 
@@ -49,6 +50,7 @@ export function advanceTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>,
     if(trafficContact(run,trialRun))constrainToTrack(run,false,trialRun)
   }
   finishTrialStep(run,trialRun,previous)
+  if(trialRun.glass)advanceGlass(trialRun.glass,[{run}],[previous])
 }
 
 // Race contacts are resolved after every car moves but before timing the step.
@@ -105,7 +107,7 @@ export function constrainToTrack(run: Run, scrub = false, lap?:Lap, moving=false
     followFork(run,lap,moving,scrub)
     return
   }
-  const nearest = projectOntoTrial(run.x, run.distance)
+  const nearest = (lap?.path??alpine).projectOntoTrial(run.x, run.distance)
   const fromRoad = Math.sqrt(nearest.distanceSquared)
   if (fromRoad > roadLimit - 2.25) {
     if(lap)lap.barrier=true
@@ -121,7 +123,7 @@ export function constrainToTrack(run: Run, scrub = false, lap?:Lap, moving=false
   }
 }
 
-export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRun>, previous: ReturnType<typeof moveTrial>) {
+export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRun>, previous: ReturnType<typeof moveTrial>, looping=false) {
   const {path:{length,lapMeters,projectOntoTrial}}=trialRun
   const {before,oldX,oldZ} = previous
   const nearest = projectOntoTrial(run.x,run.distance)
@@ -134,7 +136,8 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   if (delta > length / 2) delta -= length
   const previousProgress = trialRun.progress
   trialRun.progress += delta
-  if(trialRun.path===desert)altitude(run,trialRun,previousProgress)
+  if(trialRun.path===caldera)advanceCaldera(run,trialRun,previousProgress)
+  else if(trialRun.path===desert)altitude(run,trialRun,previousProgress)
   else if(trialRun.path===manhattan)updateAltitude(run,trialRun,previousProgress)
   if (run.result) return
   let base=0
@@ -148,7 +151,18 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   }else run.driftScore+=base
   if (run.speed !== 0) run.started = true
   if (!run.started) return
-  if (trialRun.progress >= length && delta > 0) {
+  if(looping){
+    // Keep the local road coordinate for forks and scenery and count full
+    // laps separately. Allow negative metres on the starting grid.
+    if(trialRun.progress>=length){
+      trialRun.progress-=length
+      trialRun.loops++
+    }else if(trialRun.progress< -20){
+      trialRun.progress+=length
+      trialRun.loops--
+    }
+    run.elapsed+=STEP
+  }else if (trialRun.progress >= length && delta > 0) {
     run.elapsed += STEP * (length - previousProgress) / delta
     run.boosting=false
     run.result = {time: run.elapsed, kmh: run.speed * 3.6}

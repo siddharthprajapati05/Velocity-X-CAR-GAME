@@ -57,14 +57,14 @@ export function createMenu(){
   function updateStart(){
     career.ready(carReady && !busy)
     const available=Object.hasOwn(names,poster.dataset.map??'')
-    const playable=available && (mode==='race'||mode==='trial'||mode==='drift')
+    const playable=available && (mode==='race'||mode==='trial'||mode==='drift'||mode==='elimination')
     start.hidden=!playable
     start.disabled=!playable || !carReady || busy
     el('mapNote').hidden=playable
     el('mapNote').textContent=available?'Mode preview only':'Map preview only'
   }
   function selectMap(button:HTMLButtonElement){
-    if(busy)return
+    if(busy || button.hidden)return
     for(const item of maps)item.setAttribute('aria-pressed',String(item===button))
     poster.dataset.map=button.dataset.map
     el('mapRegion').textContent=button.dataset.region!
@@ -80,8 +80,11 @@ export function createMenu(){
     const playable=id==='race'||id==='trial'
     el('mapMode').textContent=playable?(id==='race'?'Quick Play':'Time Trial'):previews[id].name
     el('mapSetup').textContent=playable?(id==='race'?'5 opponents':'Solo lap'):el('summaryTitle').textContent
-    el('startLabel').textContent=id==='race'?'Start race':id==='drift'?'Start Drift Rush':'Start time trial'
-    selectMap(maps[0])
+    el('startLabel').textContent=id==='race'?'Start race':id==='drift'?'Start Drift Rush':id==='elimination'?'Start Elimination':'Start time trial'
+    for(const item of maps){
+      item.hidden=id==='elimination'?!Object.hasOwn(names,item.dataset.map!):item.dataset.map==='harbor'
+    }
+    selectMap(maps.find(item=>!item.hidden)!)
     show('maps')
   }
   for(const item of maps)item.onclick=()=>selectMap(item)
@@ -90,8 +93,9 @@ export function createMenu(){
   el('mapBack').onclick=()=>show(mapParent)
   start.onclick=()=>{
     if(page!=='maps' || start.disabled || dialog.open)return
-    const challenge=mode==='drift'?{target:Number(previews.drift.choices[choices.get('drift')??0].replace(',',''))}:undefined
-    menu.onStart(mode==='race',poster.dataset.map as Track,challenge)
+    const challenge=mode==='drift'?{target:Number(previews.drift.choices[choices.get('drift')??0].replace(',',''))}:
+      mode==='elimination'?{interval:Number(previews.elimination.choices[choices.get('elimination')??0])}:undefined
+    menu.onStart(mode==='race'||mode==='elimination',poster.dataset.map as Track,challenge)
   }
   function configure(id:Preview){
     const mode=previews[id]
@@ -99,8 +103,8 @@ export function createMenu(){
     el('modeName').textContent=mode.name
     el('settingTitle').textContent=mode.setting
     el('modeRule').textContent=mode.rule
-    el('modeBadge').textContent=id==='drift'?'Solo lap':'Preview'
-    el('previewNote').textContent=id==='drift'?'Finish the lap to earn a medal. Your best score is saved for each car and track.':multiplayer?'Lobby preview only. Online matchmaking is unavailable.':'Setup preview only. This event is not playable yet.'
+    el('modeBadge').textContent=id==='drift'?'Solo lap':id==='elimination'?'6 drivers':'Preview'
+    el('previewNote').textContent=id==='elimination'?'Keep racing across the lap line. Only the countdown decides who goes out.':id==='drift'?'Finish the lap to earn a medal. Your best score is saved for each car and track.':multiplayer?'Lobby preview only. Online matchmaking is unavailable.':'Setup preview only. This event is not playable yet.'
     const options=el('options')
     const seats=el('seats')
     seats.hidden=!multiplayer

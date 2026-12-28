@@ -23,7 +23,7 @@ export function bearing(m:number){
 }
 type Batch={geo:T.BufferGeometry,mat:T.Material,range:number,poses:T.Matrix4[],colors:number[]}
 const up=new T.Vector3(0,1,0)
-export function district(scene:T.Scene) {
+export function district(scene:T.Scene,path=manhattan) {
   const batches=new Map<string,Batch>()
   const levels:{mesh:T.Mesh,range:number}[]=[]
   let range=310
@@ -39,8 +39,10 @@ export function district(scene:T.Scene) {
   }
   // Local X is driver left, local Z is along the street. Y is the centre.
   function put(m:number,x:number,y:number,w:number,h:number,d:number,color:number,mat:T.Material=solid,geo:T.BufferGeometry=box,yaw=0,pitch=0,roll=0) {
-    const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,bearing(m)+yaw,roll,'YXZ'))
-    add(geo,mat,new T.Matrix4().compose(pos(m,x,y),q,new T.Vector3(w,h,d)),color)
+    const point=path.circuitPoint(m,x)
+    const heading=Math.atan2(point.tangentX,point.tangentZ)
+    const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,heading+yaw,roll,'YXZ'))
+    add(geo,mat,new T.Matrix4().compose(new T.Vector3(point.x,y,point.z),q,new T.Vector3(w,h,d)),color)
   }
   function beam(a:T.Vector3,b:T.Vector3,width:number,depth:number,color:number,mat:T.Material=solid,geo:T.BufferGeometry=box) {
     const direction=b.clone().sub(a)
@@ -64,7 +66,7 @@ export function district(scene:T.Scene) {
       }
       mesh.receiveShadow=mat instanceof T.MeshStandardMaterial
       mesh.computeBoundingSphere()
-      mesh.name='NYC · '+(mat.name||geo.type)
+      mesh.name=(path===manhattan?'NYC':'Harbor')+' · '+(mat.name||geo.type)
       register(mesh,range,range>=175)
     }
     batches.clear()
@@ -75,7 +77,7 @@ export function district(scene:T.Scene) {
       }
     }
   }
-  return {put,beam,register,lod:(r:number)=>{range=r<=165?160:r<=280?245:r<=490?455:730},finish}
+  return {put,beam,register,add,lod:(r:number)=>{range=r<=165?160:r<=280?245:r<=490?455:730},finish}
 }
 export type District=ReturnType<typeof district>
 

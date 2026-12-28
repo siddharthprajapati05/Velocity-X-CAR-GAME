@@ -1,3 +1,7 @@
+import { harbor } from '../src/harbor/route.ts'
+import { desert } from '../src/desert/route.ts'
+import { harborPickups } from '../src/pickups.ts'
+
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { activateNitro, newRun, NITRO_TICKS, STEP } from '../src/driving.ts'
@@ -215,4 +219,60 @@ test('player can hold a drift with five opponents on the track',()=>{
   for(let i=0;i<180;i++) advanceRace(race,{...gas,steer:-1,handbrake:true})
   assert.ok(player.driftScore>400 && player.speed>35)
   assert.ok(race.rivals.every(({run})=>run.driftScore===0))
+})
+
+test('Elimination ignores staging time, removes last place on the exact tick and freezes the result',()=>{
+  for(const path of [harbor,alpine,manhattan,desert]){
+    const player=newRun('bmw-m4')
+    const race=newRace(player,newTrialRun(-4,path),'bmw-m4',15)
+    for(let i=0;i<120;i++)advanceRace(race,coast)
+    for(let i=0;i<3/STEP;i++)advanceRace(race,gas)
+    assert.equal(race.elimination.remaining,15/STEP)
+    for(let i=1;i<15/STEP;i++)advanceRace(race,coast)
+    assert.equal(player.result,null)
+    assert.equal(race.elimination.remaining,1)
+    advanceRace(race,coast)
+    assert.equal(player.result.time,15)
+    assert.equal(race.place,6)
+    advanceRace(race,gas)
+    assert.equal(race.elimination.remaining,0)
+    assert.equal(player.speed,0)
+  }
+})
+
+test('Neon Harbor loops through five timed rounds and retires one distinct rival per round',()=>{
+  assert.ok(Math.abs(harbor.length-3200)<1e-6)
+  assert.equal(harbor.bends.length,8)
+  for(let m=0;m<3200;m+=2){
+    const {x,z}=harbor.circuitPoint(m,9.3)
+    const near=harbor.projectOntoTrial(x,z)
+    assert.ok(Math.abs(near.meters-m)<1e-6)
+    assert.ok(Math.abs(near.distanceSquared-9.3**2)<1e-6)
+  }
+  for(const interval of [15,20,25,30]){
+    const player=newRun('bmw-m4'),lap=newTrialRun(-4,harbor)
+    const race=newRace(player,lap,'bmw-m4',interval)
+    assert.equal(race.bottles,harborPickups)
+    const removed=new Set()
+    for(let i=0;i<3/STEP;i++)advanceRace(race,gas)
+    for(let round=1;round<=5;round++){
+      const field=[...race.rivals]
+      for(let tick=0;tick<interval/STEP;tick++){
+        const steer=steering(player,lap)
+        if(Math.abs(steer)<.23 && harbor.assistedSpeed(lap.progress,player)>62)activateNitro(player)
+        advanceRace(race,{...gas,steer})
+      }
+      assert.equal(race.field.length,6-round)
+      assert.equal(race.rivals.length,5-round)
+      assert.deepEqual(race.field.slice(1),race.rivals)
+      const retired=field.find(r=>!race.rivals.includes(r))
+      assert.ok(retired && !removed.has(retired.slot))
+      removed.add(retired.slot)
+      assert.equal(race.elimination.lastOut,cars[retired.index].name)
+      if(round<5)assert.equal(player.result,null)
+    }
+    assert.ok(lap.loops>=1)
+    assert.equal(player.result.time,interval*5)
+    assert.equal(race.place,1)
+  }
 })

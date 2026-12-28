@@ -20,6 +20,7 @@ function hudNode(){
   return {
     style:{},children:[],attributes:{},
     setAttribute(key,value){this.attributes[key]=value},
+    replaceChildren(){this.children=[]},
     appendChild(child){
       this.children.push(child)
       child.remove=()=>this.children.splice(this.children.indexOf(child),1)
@@ -86,7 +87,9 @@ test('drive, pause, reset and return to garage for all 12 selections',()=>{
     frame(1)
     assert.equal(label('clock'),elapsed)
     assert.equal(label('prompt'),'Paused')
+    assert.equal(fields.get('pauseKeys').hidden,false)
     key('Escape')
+    assert.equal(fields.get('pauseKeys').hidden,true)
     key('KeyR')
     frame()
     assert.equal(label('clock'),'0.000')
@@ -95,6 +98,83 @@ test('drive, pause, reset and return to garage for all 12 selections',()=>{
     assert.equal(car.parent,garage)
     garage.remove(car)
   }
+})
+
+test('nine distinct camera positions can be selected mid-drive and rear view is temporary',()=>{
+  const car=new T.Group()
+  drive.start(0,{car,height:1.25})
+  key('KeyW')
+  frame(1)
+  const speed=+label('speed')
+  const views=['Chase','Offset','High','Hood','Bumper','Low Chase','Roof','Fender','Drone']
+  const poses=new Set()
+  for(const [i,view] of views.entries()){
+    key('Digit'+(i+1))
+    frame()
+    assert.equal(label('cameraName'),view)
+    const local=car.parent.worldToLocal(camera.position.clone())
+    poses.add(local.toArray().map(n=>n.toFixed(2)).join(','))
+    assert.ok(local.y>.4 && local.y<5.5)
+    assert.ok(camera.getWorldDirection(new T.Vector3()).z>0)
+  }
+  assert.equal(poses.size,views.length)
+  key('KeyB')
+  frame()
+  assert.equal(label('cameraName'),'Rear')
+  assert.ok(camera.getWorldDirection(new T.Vector3()).z<0)
+  key('KeyB','keyup')
+  frame()
+  assert.equal(label('cameraName'),'Drone')
+  key('KeyC')
+  frame()
+  assert.equal(label('cameraName'),'Chase')
+  drive.key({code:'KeyC',type:'keydown',shiftKey:true,preventDefault(){}})
+  frame()
+  assert.equal(label('cameraName'),'Drone')
+  fields.get('changeCamera').onclick()
+  frame()
+  assert.equal(label('cameraName'),'Chase')
+  assert.ok(+label('speed')>speed)
+  key('KeyG')
+  garage.remove(car)
+})
+
+test('GPS follows the first bend, hides spent nitro, switches maps and resets on retry',()=>{
+  const car=new T.Group()
+  drive.start(0,{car,height:1.25})
+  const bolt=fields.get('gpsNitro').children[0]
+  assert.equal(bolt.style.display,'')
+  assert.equal(label('turnLabel'),'Right')
+  assert.equal(label('turnDistance'),(FIRST_BEND.start-TRIAL_START_Z)+' m')
+  key('KeyW')
+  frame(3.5)
+  assert.ok(+label('distance')>50)
+  assert.equal(label('nitroPercent'),'30%')
+  assert.equal(bolt.style.display,'none')
+  key('KeyV')
+  assert.equal(label('mapModeLabel'),'Circuit')
+  key('KeyR')
+  assert.equal(label('mapPercent'),'0%')
+  fields.get('changeMap').onclick()
+  assert.equal(label('mapModeLabel'),'GPS')
+  assert.equal(bolt.style.display,'')
+  key('KeyG')
+  garage.remove(car)
+
+  const update=createMinimap(),run=newRun(cars[0].id)
+  const nav={progress:FIRST_BEND.start+20,yaw:-.5,taken:new Set(),overview:false}
+  const p=circuitPoint(nav.progress)
+  run.x=p.x
+  run.distance=p.z
+  run.yaw=nav.yaw
+  const rival={run:{x:p.x+50*Math.sin(nav.yaw),distance:p.z+50*Math.cos(nav.yaw)}}
+  update(run,[rival],nav)
+  assert.equal(label('turnDistance'),'Now')
+  const marker=markerPosition(fields.get('gpsRivals').children[0])
+  assert.ok(Math.abs(marker.x-84)<1e-6 && Math.abs(marker.y-90)<1e-6)
+  update(run,[],{...nav,progress:TRIAL_LENGTH-65})
+  assert.equal(label('turnLabel'),'Finish')
+  assert.equal(label('turnDistance'),'65 m')
 })
 
 test('short taps and chase camera stay consistent at 30, 60 and 120 fps',()=>{
@@ -800,4 +880,63 @@ test('career and drift finish screens settle once, retain personal bests and res
   assert.equal(progress.credits,5000)
   fields.get('exitEvent').onclick()
   garage.remove(car)
+})
+
+test('Elimination keeps the HUD and opponent models in sync through pause, cuts, retry and exit',async()=>{
+  const {harbor}=await import('../src/harbor/route.ts')
+  const model={car:new T.Group(),height:1.25}
+  const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
+  let back,active
+  const port=createTestDrive(garage,(_,page)=>{back=page},{
+    harbor:true,scene:new T.Scene(),sun:new T.DirectionalLight(),
+    prepare(renderer,camera,rigs){active=rigs.length}
+  })
+  const press=(code,type='keydown')=>port.key({code,type,preventDefault(){}})
+  const tick=()=>port.frame(renderer,1/60,16/9)
+  await port.start(6,model,grid,true,{interval:15})
+  assert.equal(label('prompt'),'Neon Harbor')
+  assert.equal(label('remaining'),'15.0 s')
+  assert.equal(fields.get('mapTunnel').attributes.d,'')
+  press('KeyW')
+  for(let i=0;i<240;i++)tick()
+  press('Escape')
+  for(let i=0;i<120;i++)tick()
+  assert.equal(label('remaining'),'14.0 s')
+  press('Escape')
+  press('KeyW')
+  let previous=0
+  function followRoad(){
+    const m=+label('distance')
+    const turn=harbor.bends.find(b=>m>=b.start && m<b.start+b.size)?.turn??0
+    if(previous!==turn){
+      if(previous)press(previous>0?'KeyA':'KeyD','keyup')
+      if(turn)press(turn>0?'KeyA':'KeyD')
+      previous=turn
+    }
+    if(!turn && label('nitroStatus')!=='BOOST')press('KeyN')
+    tick()
+  }
+  for(let i=0;i<850;i++)followRoad()
+  assert.equal(active,5)
+  assert.equal(fields.get('mapRivals').children.length,4)
+  assert.match(label('knockoutNotice'),/ out$/)
+  for(let i=0;i<61*60 && fields.get('finish').hidden;i++)followRoad()
+  assert.equal(label('resultTitle'),'Victory')
+  assert.equal(label('resultValue'),'1st place')
+  assert.equal(active,1)
+  press('KeyR')
+  tick()
+  assert.equal(active,6)
+  assert.equal(fields.get('mapRivals').children.length,5)
+  assert.equal(label('knockoutNotice'),'')
+  press('KeyW')
+  tick()
+  press('KeyW','keyup')
+  for(let i=0;i<1090;i++)tick()
+  assert.equal(label('resultTitle'),'Eliminated')
+  assert.equal(label('resultValue'),'6th place')
+  assert.equal(label('continueLabel'),'Elimination')
+  fields.get('continueEvent').onclick()
+  assert.equal(back,'elimination')
+  garage.remove(model.car)
 })
