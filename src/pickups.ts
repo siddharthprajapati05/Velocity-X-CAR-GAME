@@ -2,7 +2,7 @@ import { japan } from './japan/route.ts'
 import { caldera,launches,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert, splits } from './desert/route.ts'
-import { HALF_CAR, NITRO_TICKS, type Run } from './driving.ts'
+import { NITRO_TICKS, type Run } from './driving.ts'
 import { manhattan, forks, bridge } from './nyc/route.ts'
 import { circuitPoint } from './trial-route.ts'
 
@@ -92,7 +92,7 @@ export function collectNitro(run:Run,progress:number,taken:Set<number>,pickupsLi
     const dx=p.x-run.x,dz=p.z-run.distance
     const sin=Math.sin(run.yaw),cos=Math.cos(run.yaw)
     const side=Math.max(0,Math.abs(dx*cos-dz*sin)-1)
-    const end=Math.max(0,Math.abs(dx*sin+dz*cos)-HALF_CAR)
+    const end=Math.max(0,Math.abs(dx*sin+dz*cos)-run.halfLength)
     if(side*side+end*end>0.55**2)continue
     const extra=Math.min(NITRO_TICKS-run.nitroTicks,Math.round(NITRO_TICKS*p.percent/100))
     run.nitroTicks+=extra

@@ -9,7 +9,7 @@ import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
 import cars from './cars.json' with { type:'json' }
 
-const pool = ['koenigsegg-jesko','toyota-supra','bugatti-chiron','audi-r8','mclaren-p1','bmw-m4']
+const pool = ['koenigsegg-jesko','toyota-supra','bugatti-chiron','audi-r8','mclaren-p1','bmw-m3']
 const lanes = [-4.4, 0, 4.4]
 const grid = [
   {lane:0, progress:-4, pace:0.94, kmh:288, changeDuration:1.15},

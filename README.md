@@ -12,6 +12,10 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 
 **Multiplayer** and **Speed Trap** are menu previews. Choose a lobby size or checkpoint count, then select **Choose map**. Choices last until you reload. Online matchmaking and gameplay for these two modes are unavailable.
 
+## Starting a drive
+
+At the start of each drive or retry, the driver opens the selected car’s door, climbs in and closes it. The camera then moves behind the car. Hold **W** or **↑** during the animation to launch a solo run or start the race countdown once the grid is ready. The game clock and opponents wait for the animation to finish. Press **Enter** or click **Skip intro** to skip it. **Esc** pauses the animation.
+
 ## Elimination
 
 Open **Game modes → Elimination**, pick a 15, 20, 25 or 30-second interval and select **Choose map → Neon Harbor → Start Elimination**. Hold **W** or **↑** through the countdown. The timer starts at GO. Each time it expires, the driver in last place drops out. Stay ahead for five rounds to win. Your position counts distance across all laps, so keep driving past the checkered line.
@@ -26,7 +30,7 @@ At 30 km/h or faster, hold **Space** and steer into a turn. Keep **W** held to s
 
 ## Career
 
-Start with the BMW M4. Select **Start event**, then hold **W** to launch. Clear each objective to unlock the next event and earn credits (CR). Replaying a cleared event successfully pays 25% of its original reward. Open **Career cars** to buy and select a car or switch between cars you own. Win the Manhattan final to unlock the Koenigsegg Jesko.
+Start with the 2021 BMW M3 (G80). Select **Start event**, then hold **W** to launch. Clear each objective to unlock the next event and earn credits (CR). Replaying a cleared event successfully pays 25% of its original reward. Open **Career cars** to buy and select a car or switch between cars you own. Win the Manhattan final to unlock the Koenigsegg Jesko.
 
 | Event | Track | Goal | First clear |
 | --- | --- | --- | ---: |
@@ -171,9 +175,9 @@ The rear tyres leave two tracks and a smoke trail. The front wheels countersteer
 
 Engine, tyre and wind sounds run locally in Web Audio. Accelerating brings out the intake growl, with a brief dip on each upshift. Braking adds tyre friction and a short rise in revs on downshifts. The tyre sound fades as you stop and cuts out during jumps. Press **M** to mute or unmute. Pausing silences the drive and returning to the garage stops it.
 
-Both 3D views raise the upper body to increase each car’s total height by 15% while preserving its footprint. The original GLBs and thumbnail renders remain unchanged.
+The garage and track raise each car’s upper body to increase total height by 15%. The Porsche 911 GT3 RS is 20% longer and the BMW M3 is 10% longer. Both cars retain their original wheel diameters. The original GLBs and thumbnail renders retain the source proportions.
 
-The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. The cars use a common preview length of 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The prototype uses simplified barrier contact and body lean.
+The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. The Porsche 911 GT3 RS measures 5.28 m and the BMW M3 measures 4.84 m in the game. All other cars measure 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The prototype uses simplified barrier contact and body lean.
 
 - [Car models, attribution and sources](public/models/cars/SOURCES.md)
 - [Catalog and rotations](src/cars.json)

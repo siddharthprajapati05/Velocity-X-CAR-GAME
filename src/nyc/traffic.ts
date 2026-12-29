@@ -1,4 +1,4 @@
-import { bounce, contact, STEP, type Run } from '../driving.ts'
+import { bounce, contact, HALF_CAR, STEP, type Run } from '../driving.ts'
 import type { Lap } from '../trial-route.ts'
 import { bridge, deckYaw, forkAt, forks, ground, laneCenter, manhattan, span } from './route.ts'
 
@@ -12,7 +12,7 @@ export function newTraffic(){
   const cars=Array.from({length:80},(_,i)=>{
     const lane=lanes[i%lanes.length]
     const car={
-      id:i,lane,deck:Math.sign(lane),
+      id:i,lane,deck:Math.sign(lane),halfLength:HALF_CAR,
       m:i*100+55+14*Math.sin(i*7),speed:17,offset:lane,
       x:0,distance:0,y:0,pitch:0,yaw:0,slide:0,displacement:0
     }
@@ -97,10 +97,10 @@ export function advanceTraffic(traffic:Traffic,field:Racer[]){
 export function trafficContact(run:Run,lap:Lap){
   if(!lap.traffic || run.result)return false
   for(const car of lap.traffic.cars){
-    if(Math.abs(car.x-run.x)>5 || Math.abs(car.distance-run.distance)>5 ||
+    if(Math.abs(car.x-run.x)>6 || Math.abs(car.distance-run.distance)>6 ||
       !sameRoad(car,lap) || Math.abs(car.y-lap.height)>1.65)continue
     const turn=deckYaw(lap)
-    const hit=contact({x:run.x,distance:run.distance,yaw:run.yaw+turn},car)
+    const hit=contact({x:run.x,distance:run.distance,yaw:run.yaw+turn,halfLength:run.halfLength},car)
     if(!hit)continue
     const {nx,nz,depth}=hit
     run.x-=nx*(depth+.001)

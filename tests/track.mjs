@@ -363,7 +363,7 @@ test('the physical centreline closes at 6 km and agrees with the lap timer',()=>
 })
 
 test('corner assist uses radius, grip and available braking distance',()=>{
-  const car=newRun('bmw-m4')
+  const car=newRun('bmw-m3')
   const apex=FIRST_BEND.start+FIRST_BEND.size/2
   const speed=assistedSpeed(apex,car)
   assert.ok(Math.abs(speed**2/FIRST_BEND.radius-15.6*car.handling)<1e-6)
@@ -398,7 +398,7 @@ test('holding a turn key through the opening bend maintains racing speed',()=>{
 test('circuit steering builds into a tight turn and settles smoothly on release',()=>{
   const inputs={throttle:false,brake:false,steer:0,handbrake:false}
   for(const direction of [-1,1]){
-    const run=newRun('bmw-m4')
+    const run=newRun('bmw-m3')
     const trial=newTrialRun()
     run.distance=TRIAL_START_Z
     run.speed=50/3.6
@@ -456,6 +456,13 @@ test('real car grid, countdown, wheel animation, restart and cleanup', async()=>
     }
     checkGrid()
     key('KeyW')
+    frame(1.8)
+    const door=model.car.parent.getObjectByName('Driver door')
+    assert.ok(door.rotation.x>1)
+    assert.ok(door.children[0].children.length>1)
+    assert.equal(label('prompt'),'Alpine Circuit')
+    checkGrid()
+    key('Enter')
     frame(.5)
     assert.equal(label('prompt'),'3')
     key('Escape')
@@ -908,7 +915,7 @@ test('career and drift finish screens settle once, retain personal bests and res
   const car=new T.Group()
   const model={car,height:1.25}
   const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
-  const index=cars.findIndex(c=>c.id==='bmw-m4')
+  const index=cars.findIndex(c=>c.id==='bmw-m3')
   const finish=fields.get('finish')
   function lap(drift,racing=false){
     key('KeyW')
@@ -1088,5 +1095,57 @@ test('Neon Harbor dock stacks keep their positions when switching to distant geo
       point.setFromMatrixPosition(matrix).applyMatrix4(yard.matrixWorld)
       assert.ok(harbor.projectOntoTrial(point.x,point.z).distanceSquared>15**2)
     }
+  }
+})
+
+test('driver entry holds the grid, supports pause and restores the car on launch, skip or exit',async()=>{
+  const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
+  const skip=fields.get('skipEntry')
+  for(const [race,event] of [[false],[true],[true,{stage:0}],[false,{target:30000}],[true,{interval:15}]]){
+    const car=new T.Group()
+    const paint=new T.MeshStandardMaterial({color:0x8655bb})
+    const shell=new T.Mesh(new T.BoxGeometry(1.68,1,3),paint)
+    car.add(shell)
+    await drive.start(6,{car,height:1.5},race?grid:undefined,true,event)
+    const rig=car.parent
+    const door=rig.getObjectByName('Driver door')
+    assert.equal(skip.hidden,false)
+    key('KeyW')
+    frame(1.7)
+    assert.ok(Math.abs(door.rotation.y)>.9)
+    assert.ok(rig.getObjectByName('Starting driver'))
+    assert.equal(shell.material.clipIntersection,true)
+    assert.equal(shell.material.color.getHex(),paint.color.getHex())
+    assert.equal(label('clock'),'0.000')
+    assert.equal(label('speed'),'0')
+    if(event?.interval)assert.equal(label('remaining'),'15.0 s')
+    key('Escape')
+    const eye=camera.position.clone()
+    frame(2)
+    assert.ok(camera.position.equals(eye))
+    key('Escape')
+    key('KeyW')
+    frame(2.4)
+    assert.ok(Math.abs(door.rotation.y)<1e-6)
+    frame(1)
+    assert.equal(skip.hidden,true)
+    assert.equal(rig.getObjectByName('Starting driver'),undefined)
+    assert.equal(rig.getObjectByName('Driver door'),undefined)
+    assert.equal(shell.material,paint)
+    if(race)assert.equal(label('prompt'),'3')
+    else assert.ok(+label('speed')>0)
+    pauseAndPress('KeyR')
+    frame(1)
+    if(race)key('Enter')
+    else skip.onclick()
+    assert.equal(skip.hidden,true)
+    assert.equal(shell.material,paint)
+    pauseAndPress('KeyR')
+    frame(1)
+    pauseAndPress('KeyG')
+    assert.equal(car.parent,garage)
+    assert.equal(shell.material,paint)
+    assert.equal(skip.hidden,true)
+    garage.remove(car)
   }
 })

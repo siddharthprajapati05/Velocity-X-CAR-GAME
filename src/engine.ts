@@ -3,7 +3,7 @@ import type { Input } from './driving.ts'
 const cylinders:Record<string,number>={
   'lamborghini-aventador':12, 'bugatti-chiron':16, 'mclaren-p1':8,
   'ferrari-laferrari':12, 'porsche-911-gt3-rs':6, 'nissan-gt-r-r35':6,
-  'bmw-m4':6, 'koenigsegg-jesko':8, 'toyota-supra':6, 'ford-mustang':8,
+  'bmw-m3':6, 'koenigsegg-jesko':8, 'toyota-supra':6, 'ford-mustang':8,
   'audi-r8':10, 'pagani-huayra':12
 }
 

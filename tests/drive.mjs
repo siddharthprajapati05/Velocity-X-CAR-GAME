@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activateNitro, frontWheelAngle, newRun, STEP } from '../src/driving.ts'
+import { activateNitro, contact, frontWheelAngle, newRun, STEP } from '../src/driving.ts'
 import { advanceTrial, alpine, assistedSpeed, FIRST_BEND, circuitPoint, newTrialRun, projectOntoTrial, TRIAL_LENGTH } from '../src/trial-route.ts'
 import { manhattan } from '../src/nyc/route.ts'
 import cars from '../src/cars.json' with {type:'json'}
@@ -9,7 +9,26 @@ const coast={throttle:false,brake:false,handbrake:false,steer:0}
 const gas={...coast,throttle:true}
 const brake={...coast,brake:true}
 
-function createRun(id='bmw-m4') {
+test('Porsche and BMW bumpers touch at 5.06 metres',()=>{
+  const porsche=newRun('porsche-911-gt3-rs'),bmw=newRun('bmw-m3')
+  bmw.distance=5.05
+  assert.ok(Math.abs(contact(porsche,bmw).depth-.01)<1e-8)
+  bmw.distance=5.07
+  assert.equal(contact(porsche,bmw),undefined)
+})
+
+test('BMW bumpers touch a standard car at 4.62 metres in either order',()=>{
+  const bmw=newRun('bmw-m3'),other=newRun('audi-r8')
+  other.distance=4.6
+  for(const [a,b] of [[bmw,other],[other,bmw]])assert.ok(Math.abs(contact(a,b).depth-.02)<1e-8)
+  other.distance=4.63
+  assert.equal(contact(bmw,other),undefined)
+  bmw.yaw=Math.PI/2
+  other.distance=3.19
+  assert.ok(Math.abs(contact(bmw,other).depth-.01)<1e-8)
+})
+
+function createRun(id='bmw-m3') {
   const run=newRun(id)
   const lap=newTrialRun()
   run.distance=lap.progress

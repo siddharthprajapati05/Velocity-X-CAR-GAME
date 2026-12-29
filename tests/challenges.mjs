@@ -47,6 +47,22 @@ test('contact breaks a chain on Alpine, in city lanes and on both split roads',(
   }
 })
 
+test('the M3 inherits the previous starter and its best scores on upgrade',()=>{
+  let raw=JSON.stringify({owned:['bmw-m4','audi-r8'],selected:'bmw-m4',credits:900,cleared:1,
+    bests:{'bmw-m4-alps':3100,'bmw-m4-ny':5500}})
+  const storage={getItem:()=>raw,setItem:(_,v)=>{raw=v}}
+  const p=createProgress(storage)
+  assert.equal(p.selected,'bmw-m3')
+  assert.ok(p.owns('audi-r8') && p.owns('bmw-m3') && !p.owns('bmw-m4'))
+  assert.equal(p.credits,900)
+  assert.equal(p.cleared,1)
+  assert.equal(p.best(starter,'alpine'),3100)
+  assert.ok(p.record(starter,'alpine',3200))
+  const upgraded=createProgress(storage)
+  assert.equal(upgraded.best(starter,'alpine'),3200)
+  assert.equal(upgraded.best(starter,'new-york'),5500)
+})
+
 test('progress, rewards, drift records, purchases and championship survive reload',()=>{
   const store=new Map()
   const storage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)}

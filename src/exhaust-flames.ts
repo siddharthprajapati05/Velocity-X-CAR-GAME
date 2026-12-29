@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { reflectionLayer } from './winter-pavement.ts'
+import { lengthScale } from './driving.ts'
 
-// Measured in metres on the rear of each fitted 4.4 m model. Each opening
+// Measured in metres on the rear of each model at its base length. Each opening
 // has a centre and two radii, including the wide, single central outlets.
 type Outlet=[x:number,y:number,z:number,rx:number,ry:number]
 function pair(x:number,y:number,z:number,rx:number,ry=rx):Outlet[] {
@@ -14,12 +15,15 @@ export const outlets:Record<string,Outlet[]>={
   'ferrari-laferrari':[...pair(0.60,0.269,-2.079,0.038),...pair(0.70,0.269,-2.057,0.038)],
   'porsche-911-gt3-rs':pair(0.054,0.35,-2.17,0.036),
   'nissan-gt-r-r35':[...pair(0.521,0.319,-2.122,0.05),...pair(0.653,0.325,-2.072,0.05)],
-  'bmw-m4':[...pair(0.25,0.307,-2.155,0.035),...pair(0.356,0.307,-2.148,0.035)],
+  'bmw-m3':[...pair(0.25,0.32,-2.162,0.036),...pair(0.356,0.32,-2.154,0.036)],
   'koenigsegg-jesko':[[0,0.512,-2.179,0.102,0.033]],
   'toyota-supra':[[0.51,0.289,-2.12,0.049,0.049]],
   'ford-mustang':pair(0.571,0.273,-2.013,0.031),
   'audi-r8':pair(0.661,0.31,-2.013,0.055,0.044),
   'pagani-huayra':[...pair(0.042,0.677,-2.147,0.028),...pair(0.042,0.593,-2.166,0.028)]
+}
+for (const [id,pipes] of Object.entries(outlets)) {
+  for (const pipe of pipes) pipe[2]*=lengthScale(id)
 }
 
 // A small repeating noise volume gives the main view and puddle reflection

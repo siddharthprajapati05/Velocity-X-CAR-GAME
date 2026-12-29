@@ -17,7 +17,7 @@ export function objective(index:number){
   const stage=stages[index]
   return stage.target?'Score '+numberText(stage.target)+' pts':stage.place===1?'Win the race':'Finish '+places[stage.place!-1]+' or better'
 }
-export const starter='bmw-m4', prize='koenigsegg-jesko'
+export const starter='bmw-m3', prize='koenigsegg-jesko'
 export const prices:Record<string,number>={
   'toyota-supra':1000,'ford-mustang':1200,'audi-r8':1600,'nissan-gt-r-r35':1800,
   'porsche-911-gt3-rs':2200,'lamborghini-aventador':2600,'pagani-huayra':3000,
@@ -43,7 +43,9 @@ export function createProgress(storage?:SaveStore){
             (id===prize && data.cleared===stages.length))data.owned.push(id)
         for(const track of Object.keys(names) as Track[]){
           const key=scoreKey(id,track)
-          if(valid(value.bests?.[key]))data.bests[key]=value.bests[key]
+          // The M3 takes over the previous starter's track records.
+          const best=value.bests?.[key] ?? (id==='bmw-m3' ? value.bests?.[scoreKey('bmw-m4',track)] : undefined)
+          if(valid(best))data.bests[key]=best
         }
       }
       if(data.owned.includes(value.selected))data.selected=value.selected

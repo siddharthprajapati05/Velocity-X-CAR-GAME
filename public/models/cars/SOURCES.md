@@ -1,6 +1,6 @@
 # Velocity X model credits
 
-The downloaded files report [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). This records the supplied metadata. The models are third-party depictions. Manufacturer authorization and chain of ownership have not been independently established.
+The model files or their Sketchfab listings report [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The models are third-party depictions. Manufacturer authorization and chain of ownership have not been independently established.
 
 | Car | Creator and model page | Source file at the revision used |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The downloaded files report [Creative Commons Attribution 4.0](https://creativec
 | Ferrari LaFerrari | [deepa.gurnani.ntpc](https://sketchfab.com/3d-models/ferrari-laferrari-46e5cedb114d49cd914e6f2bf8e7397a) | [ferrari-laferrari.glb](https://github.com/Meettomb/LaFerrari-3D-Animated-Website/blob/09c1f75e29535a50ca20842e44c0e4efbc0a375e/public/model/ferrari_laferrari_White.glb) |
 | Porsche 911 GT3 RS 992 | [Black Snow](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d) | [porsche-911-gt3-rs.glb](https://github.com/Gourab775/porsche-gt3/blob/01c903d86a00b264f5223e9fda2e5b9152642ac3/porsche_gt3_rs.glb) |
 | Nissan GT-R R35 | [Ciasny](https://sketchfab.com/3d-models/nissan-gtr-r35-51c912a8310c4e00a82ad7673d84228a) | [nissan-gt-r-r35.glb](https://github.com/hulksmp1-boop/Cars-website/blob/3c92c38d18bd3776f7966cc79d29a80058612b21/assets/models/nissan-gt-r-r35.glb) |
-| BMW M4 CS · G82 | [eldaaar](https://sketchfab.com/3d-models/bmw-m4-cs-g82-2021-sapphire-black-metallic-a05107b16891426c98d0ab4b271acf03) | [bmw-m4.glb](https://github.com/Ko-dron/therion/blob/e8289eb351cbe830f9f97e703c13b78a7a6c818b/public/models/bmw-m4-cs.glb) |
+| BMW M3 G80 · 2021 | [twr422](https://sketchfab.com/3d-models/2021-bmw-m3-g80-f153f11578314facb9f03ff96b3eed7a) | Original Sketchfab download, `2021-bmw-m3-g80.zip` → `source/bmw_m3_g80_L0.glb` |
 | Koenigsegg Jesko Absolut | [GT Cars](https://sketchfab.com/3d-models/koenigsegg-jesko-absolut-1de33d09e06d4663b0107598213388d6) | [koenigsegg-jesko.glb](https://github.com/FUNGI432/old-portfolio/blob/45fcf852c9cb1fc9399cf315fdcf4d0652076031/src/assets/jesko.glb) |
 | Toyota Supra Mk4 · 1994 | [Martin Trafas](https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8) | [toyota-supra.glb](https://github.com/mohdkhatab/supra-legacy-in-motion/blob/573702f54088c60e5f8090bb376d31cd9f1813e0/public/assets/models/mk4/toyota-a80-supra.glb) |
 | Ford Mustang GT · 2017 | [IsaacOldton](https://sketchfab.com/3d-models/2017-ford-mustang-gt-7dfe5e8c4198432385f596a780c043a3) | [ford-mustang.glb](https://github.com/furkanyasinengin/mustang-showcase/blob/e44122ccbcaf333d56ff1231972b9fbd36c023a1/public/mustang-2017-gt.glb) |

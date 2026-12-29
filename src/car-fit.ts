@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { HALF_CAR } from './driving.ts'
+import { HALF_CAR, lengthScale } from './driving.ts'
 import { rigWheels, wheelParts } from './wheels.ts'
 
 // The source GLBs use different units, pivots and local axes. Work in metres
@@ -10,6 +10,7 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
   const size = bounds.getSize(new T.Vector3())
   const center = bounds.getCenter(new T.Vector3())
   const scale = 2*HALF_CAR / size.z
+  const longitudinal = lengthScale(id)
   car.scale.setScalar(scale)
   car.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(scale)
   car.updateMatrixWorld(true)
@@ -28,7 +29,7 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
     mesh.castShadow = true
     const index = meshes.push(mesh) - 1
     if (wheelMeshes.has(index)) return
-    if (new T.Box3().setFromObject(mesh,true).max.y <= sill) return
+    if (longitudinal===1 && new T.Box3().setFromObject(mesh,true).max.y <= sill) return
     // Geometry can be shared between different nodes. Make private float
     // attributes so even quantized GLBs can exceed their old coordinate range.
     const source = mesh.geometry as T.BufferGeometry
@@ -47,13 +48,15 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
       world.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld)
       const raised = world.y>sill
       if (raised) world.y=sill+(world.y-sill)*stretch
+      world.z*=longitudinal
       world.applyMatrix4(inverse)
       points.setXYZ(i,world.x,world.y,world.z)
       if (normals) {
         n.fromBufferAttribute(normal,i)
-        if (raised) {
+        if (raised || longitudinal!==1) {
           n.applyMatrix3(toWorldNormal)
-          n.y/=stretch
+          if (raised) n.y/=stretch
+          n.z/=longitudinal
           n.applyMatrix3(toLocalNormal).normalize()
         }
         normals.setXYZ(i,n.x,n.y,n.z)
@@ -64,5 +67,10 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
     mesh.geometry = geometry
   })
   const wheels = parts ? rigWheels(car,meshes,parts) : []
-  return {car,height:originalHeight+extra,wheels}
+  // Move whole axles with the arches so rims and tyres remain circular.
+  if (longitudinal!==1) {
+    for (const {pivot} of wheels) pivot.position.z*=longitudinal
+    car.updateMatrixWorld(true)
+  }
+  return {car,height:originalHeight+extra,wheels,longitudinal}
 }

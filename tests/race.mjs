@@ -44,7 +44,7 @@ test('every car can win with road nitro against five different Alpine opponents'
 
 test('rivals stay close after an overtake and can retake the lead on both tracks',()=>{
   for(const path of [alpine,manhattan]){
-    const id='bmw-m4'
+    const id='bmw-m3'
     const player=newRun(id)
     const lap=newTrialRun(-4,path)
     const race=newRace(player,lap,id)
@@ -126,7 +126,7 @@ test('rivals wait for a safe gap before moving out to pass',()=>{
 
 test('both tracks support high-speed straights, lane changes and earned bot boosts',()=>{
   for(const path of [alpine,manhattan]){
-    const id='bmw-m4',player=newRun(id),lap=newTrialRun(-4,path)
+    const id='bmw-m3',player=newRun(id),lap=newTrialRun(-4,path)
     const race=newRace(player,lap,id)
     const stats=race.rivals.map(r=>({peak:0,lane:r.lane,moves:0,charged:false,boosted:false}))
     for(let i=0;i<210/STEP && !player.result;i++){
@@ -225,8 +225,8 @@ test('player can hold a drift with five opponents on the track',()=>{
 
 test('Elimination ignores staging time, removes last place on the exact tick and freezes the result',()=>{
   for(const path of [harbor,alpine,manhattan,desert,caldera,japan]){
-    const player=newRun('bmw-m4')
-    const race=newRace(player,newTrialRun(-4,path),'bmw-m4',15)
+    const player=newRun('bmw-m3')
+    const race=newRace(player,newTrialRun(-4,path),'bmw-m3',15)
     for(let i=0;i<120;i++)advanceRace(race,coast)
     for(let i=0;i<3/STEP;i++)advanceRace(race,gas)
     assert.equal(race.elimination.remaining,15/STEP)
@@ -243,7 +243,7 @@ test('Elimination ignores staging time, removes last place on the exact tick and
 })
 
 test('Neon Harbor Quick Play finishes at the first lap line with all five rivals',()=>{
-  const id='bmw-m4',player=newRun(id),lap=newTrialRun(-4,harbor)
+  const id='bmw-m3',player=newRun(id),lap=newTrialRun(-4,harbor)
   const race=newRace(player,lap,id)
   assert.equal(race.elimination,undefined)
   for(let i=0;i<120/STEP && !player.result;i++){
@@ -265,8 +265,8 @@ test('Neon Harbor loops through five timed rounds and retires one distinct rival
     assert.ok(Math.abs(near.distanceSquared-9.3**2)<1e-6)
   }
   for(const interval of [15,20,25,30]){
-    const player=newRun('bmw-m4'),lap=newTrialRun(-4,harbor)
-    const race=newRace(player,lap,'bmw-m4',interval)
+    const player=newRun('bmw-m3'),lap=newTrialRun(-4,harbor)
+    const race=newRace(player,lap,'bmw-m3',interval)
     assert.equal(race.bottles,harborPickups)
     const removed=new Set()
     for(let i=0;i<3/STEP;i++)advanceRace(race,gas)

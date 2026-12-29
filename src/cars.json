@@ -60,13 +60,13 @@
     "yaw": 90
   },
   {
-    "id": "bmw-m4",
-    "name": "BMW M4",
-    "role": "CS · G82",
-    "artist": "eldaaar",
-    "source": "https://sketchfab.com/3d-models/bmw-m4-cs-g82-2021-sapphire-black-metallic-a05107b16891426c98d0ab4b271acf03",
+    "id": "bmw-m3",
+    "name": "BMW M3",
+    "role": "G80 · 2021",
+    "artist": "twr422",
+    "source": "https://sketchfab.com/3d-models/2021-bmw-m3-g80-f153f11578314facb9f03ff96b3eed7a",
     "license": "CC BY 4.0",
-    "mirror": "https://github.com/Ko-dron/therion/blob/e8289eb351cbe830f9f97e703c13b78a7a6c818b/public/models/bmw-m4-cs.glb",
+    "sourceFile": "2021-bmw-m3-g80.zip/source/bmw_m3_g80_L0.glb",
     "yaw": 0
   },
   {

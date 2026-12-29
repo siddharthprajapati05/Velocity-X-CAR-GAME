@@ -1,5 +1,5 @@
 import {createPath} from '../path.ts'
-import {HALF_CAR,STEP,type Run} from '../driving.ts'
+import {STEP,type Run} from '../driving.ts'
 import type {Lap} from '../trial-route.ts'
 
 const radii=[165,140,113,142,182,166,110,120]
@@ -78,9 +78,9 @@ export function advanceGlass(glass:ReturnType<typeof freshGlass>,field:readonly 
     return
   }
   let first=Infinity
-  const line=gate-HALF_CAR
   for(let i=0;i<field.length;i++){
     const {run}=field[i],{oldX,oldZ}=prior[i]
+    const line=gate-run.halfLength
     if(oldZ>=line || run.distance<line)continue
     const fraction=(line-oldZ)/(run.distance-oldZ)
     const side=oldX+(run.x-oldX)*fraction

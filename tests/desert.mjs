@@ -11,7 +11,7 @@ import {newRace,advanceRace} from '../src/race.ts'
 import {createTestDrive} from '../src/test-drive.ts'
 import {createProgress} from '../src/progress.ts'
 
-const id='bmw-m4'
+const id='bmw-m3'
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)
 test('Desert Mirage closes at 8 km with two equal-length choices and one kilometre of tunnel',()=>{
   assert.equal(desert.length,8000)

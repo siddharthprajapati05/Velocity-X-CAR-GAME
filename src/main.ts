@@ -155,7 +155,7 @@ function garage() {
       test=drives.get(track)
       if(!test){
         const circuit=track==='japan'?await loadJapan(renderer):track==='caldera'?await loadCaldera(renderer):track==='harbor'?await loadHarbor(renderer):track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
-        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit)
+        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit,driver.texture)
         drives.set(track,test)
       }
       if (active === car) {
@@ -180,7 +180,7 @@ function garage() {
 
   function reset(side = false) {
     const height = active?.height ?? 1.4
-    const distance = Math.max(7.95+Math.max(0,height-1.3)*1.9, 12.9 / camera.aspect)
+    const distance = Math.max(7.95+Math.max(0,height-1.3)*1.9, 12.9*(active?.longitudinal??1) / camera.aspect)
     fitTitle()
     controls.target.set(0,height*0.5,0)
     controls.minDistance = 4.2
@@ -227,7 +227,8 @@ function garage() {
         active = model
         menu.ready(!openingTrial)
         scene.add(model.car)
-        driver.seat(model.car)
+        driver.seat(model.car,model.longitudinal)
+        shade.scale.y=model.longitudinal
         showroomLamps=vehicleLights(scene,cars[requested].id)
         switchLights(lightsOn)
         ground.visible = shade.visible = true

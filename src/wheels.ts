@@ -24,7 +24,7 @@ const partsByModel: Record<string, WheelParts> = {
     brakes: [266, 267, 269, 273, 274, 276, 280, 281, 283, 287, 288, 290]
   },
   'nissan-gt-r-r35': {tyres: through(75, 78), rolling: [74, 81], brakes: [79, 80]},
-  'bmw-m4': {tyres: [32, 38], rolling: [...through(25, 28), ...through(33, 37), 41], brakes: [22, 23, 24]},
+  'bmw-m3': {tyres: [60, 63, 66, 69], rolling: [61, 62, 64, 65, 67, 68, 70, 71], brakes: through(48, 59)},
   'koenigsegg-jesko': {tyres: [47], rolling: [19, 24, 46], brakes: [20, 21, 22, 27, 28]},
   'toyota-supra': {tyres: [15], rolling: [16], brakes: [14]},
   'ford-mustang': {tyres: through(32, 35), rolling: [0, 1, 3, 11], brakes: [4]},

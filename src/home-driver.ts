@@ -42,9 +42,11 @@ export function createHomeDriver(scene:T.Scene, invalidate:()=>void){
   const view=new T.Vector3()
   const homeDirection=new T.Vector3(-.84,.195,.62).normalize()
   return {
-    seat(car:T.Group){
-      const nose=front.intersectObject(car)[0]?.point.z??1.9
-      group.position.set(-.54,.53,T.MathUtils.clamp(nose,1.82,2.02))
+    texture,
+    seat(car:T.Group,scale:number){
+      front.ray.origin.z=2.6*scale
+      const nose=front.intersectObject(car)[0]?.point.z??1.9*scale
+      group.position.set(-.54,.53,T.MathUtils.clamp(nose,1.82*scale,2.02*scale))
     },
     update(home:boolean,camera:T.PerspectiveCamera,target:T.Vector3){
       const alignment=view.subVectors(camera.position,target).normalize().dot(homeDirection)

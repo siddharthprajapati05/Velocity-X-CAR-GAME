@@ -31,19 +31,19 @@ test('Japan nitro pickups cover the full lap and Drift Rush records persist sepa
   assert.equal(japanPickups.length,60)
   const taken=new Set()
   for(const [i,p] of japanPickups.entries()){
-    const run=newRun('bmw-m4')
+    const run=newRun('bmw-m3')
     Object.assign(run,{x:p.x,distance:p.z,started:true,nitroTicks:0})
     assert.equal(collectNitro(run,p.metres,taken,japanPickups).index,i)
   }
   const storage={getItem(){return this.save},setItem(_,s){this.save=s}}
-  createProgress(storage).record('bmw-m4','japan',40000)
-  assert.equal(createProgress(storage).best('bmw-m4','japan'),40000)
-  assert.ok(!createProgress(storage).best('bmw-m4','alpine'))
+  createProgress(storage).record('bmw-m3','japan',40000)
+  assert.equal(createProgress(storage).best('bmw-m3','japan'),40000)
+  assert.ok(!createProgress(storage).best('bmw-m3','alpine'))
 })
 
 test('Japan Quick Play carries all six drivers over the ridge and across the finish',()=>{
-  const player=newRun('bmw-m4'),lap=newTrialRun(-4,japan)
-  const race=newRace(player,lap,'bmw-m4')
+  const player=newRun('bmw-m3'),lap=newTrialRun(-4,japan)
+  const race=newRace(player,lap,'bmw-m3')
   assert.equal(race.bottles,japanPickups)
   let peak=0
   for(let i=0;i<320/STEP && !race.field.every(e=>e.run.result);i++){

@@ -8,7 +8,10 @@ Generate an ultra-wide photorealistic empty indoor automotive showroom backgroun
 
 ## Home driver
 
-The built-in imagegen tool created the original driver in [home-driver.webp](home-driver.webp). The game embeds this transparent artwork in its offline build. [home-driver.ts](home-driver.ts) positions the driver at the selected car's front bumper and adds contact shadows. He fades out as the camera moves away from the starting angle. The Garage and driving scenes show the car alone.
+The built-in imagegen tool created the original driver in [home-driver.webp](home-driver.webp). The game embeds this transparent artwork in its offline build. [home-driver.ts](home-driver.ts) positions the driver at the selected car's front bumper and adds contact shadows. He fades out as the camera moves away from the starting angle.
+On the grid, the [3D driver](entry-driver.ts) uses the same portrait for his [face, ears and hair](driver-head.ts). The [fabric patterns](driver-fabric.ts) follow the ivory shoulder panels, charcoal suit and red accents. The racing kit adds [gloves and boots](driver-gear.ts) and racing patches.
+
+[Driver entry](driver-entry.ts) animates the driver and [door](entry-door.ts) for 4.85 seconds. The outside hand follows the latch until the door has momentum. The inside hand takes the pull as the driver settles. The [sleeves and trousers](driver-mesh.ts) blend across the elbow and knee joints. Door seams, handle positions and low-roof seating are measured in metres after fitting the car. The intro owns the rig and its materials, while the Home screen owns the portrait texture.
 
 ### Driver prompt
 

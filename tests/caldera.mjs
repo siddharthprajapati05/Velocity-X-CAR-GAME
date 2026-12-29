@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {caldera,gate,exit,launches,bridges,elevation,advanceGlass,forks,forkPoint,separation,forkYaw} from '../src/caldera/route.ts'
 import {buildCaldera} from '../src/caldera/scene.ts'
-import {newRun,HALF_CAR,STEP,activateNitro} from '../src/driving.ts'
+import {newRun,STEP,activateNitro} from '../src/driving.ts'
 import {newTrialRun,advanceTrial,constrainToTrack} from '../src/trial-route.ts'
 import {newRace,advanceRace} from '../src/race.ts'
 import {calderaPickups} from '../src/pickups.ts'
 import {placeDrivingCamera} from '../src/test-drive.ts'
 import {reflectionLayer} from '../src/winter-pavement.ts'
 
-const id='bmw-m4'
+const id='bmw-m3'
 const gas={throttle:true,brake:false,handbrake:false,steer:0}
 
 function testTrack(){
@@ -160,7 +160,7 @@ test('road reflections follow the bridge deck, skip jumps and restore renderer s
 
 test('front bumper breaks glass once, loses only 5 km/h, keeps boost and resets with the run',()=>{
   for(const kmh of [3,27,100,228,350]){
-    const run=newRun(id),lap=newTrialRun(gate-HALF_CAR-.05,caldera)
+    const run=newRun(id),lap=newTrialRun(gate-run.halfLength-.05,caldera)
     run.speed=kmh/3.6
     run.boosting=true
     run.nitroTicks=260
@@ -220,7 +220,7 @@ test('only the earliest bumper in a tick breaks the shared pane in either race m
     const rival=race.rivals[0]
     for(const car of [race.field[0],rival]){
       const first=(car===rival)===rivalFirst
-      car.run.distance=car.lap.progress=gate-HALF_CAR-(first?.08:.34)
+      car.run.distance=car.lap.progress=gate-car.run.halfLength-(first?.08:.34)
       car.run.speed=60
     }
     advanceRace(race,gas)
@@ -271,7 +271,7 @@ test('rendered tunnel opens on impact and all camera positions follow road eleva
   prepare()
   assert.ok(pane.visible && !shards.visible)
   const leader=race.rivals[2]
-  leader.run.distance=leader.lap.progress=gate-HALF_CAR-.1
+  leader.run.distance=leader.lap.progress=gate-leader.run.halfLength-.1
   leader.run.speed=60
   race.countdown=0
   advanceRace(race,gas)
@@ -282,7 +282,7 @@ test('rendered tunnel opens on impact and all camera positions follow road eleva
   for(let i=0;i<2/STEP;i++)advanceRace(race,gas)
   prepare()
   assert.ok(!pane.visible && !shards.visible)
-  player.distance=lap.progress=gate-HALF_CAR-.1
+  player.distance=lap.progress=gate-player.halfLength-.1
   player.speed=60
   advanceRace(race,gas)
   prepare()

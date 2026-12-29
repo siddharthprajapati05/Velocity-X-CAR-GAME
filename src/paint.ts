@@ -9,7 +9,7 @@ const panels:Record<string,string>={
   'ferrari-laferrari':'m_u_xe',
   'porsche-911-gt3-rs':'TwiXeR_992_carPaint.003',
   'nissan-gt-r-r35':'CarPaint',
-  'bmw-m4':'CSR2_CarPaint',
+  'bmw-m3':'paint_shader_opaque',
   'koenigsegg-jesko':'Rightdoorpaint1Mtl',
   'toyota-supra':'TOYOTA_SUPRA_CAR_PAINT',
   'ford-mustang':'CARPAINT',
@@ -73,6 +73,7 @@ export function savedPaint(id:string):Paint|null {
   if (choices.has(id)) return choices.get(id)!
   try {
     const value=localStorage.getItem('vx.paint.'+id)
+      ?? (id==='bmw-m3' ? localStorage.getItem('vx.paint.bmw-m4') : null)
     if (value!==null) {
       const data=JSON.parse(value)
       if (data===null) return null

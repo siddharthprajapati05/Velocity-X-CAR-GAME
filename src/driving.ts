@@ -1,6 +1,11 @@
 // Distances are metres, speed is signed m/s, angles are radians.
 // The circuit uses +Z as the starting direction.
 export const HALF_CAR = 2.2
+export function lengthScale(id?:string) {
+  if (id==='porsche-911-gt3-rs') return 1.2
+  if (id==='bmw-m3') return 1.1
+  return 1
+}
 export const STEP = 1 / 120
 // Integer physics ticks keep charge and burn time exact across frame rates.
 export const NITRO_TICKS = Math.round(6 / STEP)
@@ -14,7 +19,7 @@ const profiles: Record<string, [number, number, number]> = {
   'ferrari-laferrari': [10.5, 14.6, 1.08],
   'porsche-911-gt3-rs': [9.4, 15.4, 1.15],
   'nissan-gt-r-r35': [9.8, 13.7, 0.99],
-  'bmw-m4': [8.2, 13.5, 1.01],
+  'bmw-m3': [8.2, 13.5, 1.01],
   'koenigsegg-jesko': [11.1, 14.2, 0.98],
   'toyota-supra': [6.1, 12.1, 1.06],
   'ford-mustang': [7.1, 12.4, 0.95],
@@ -32,7 +37,7 @@ export interface Input {
 export function newRun(id:string) {
   const [power, braking, handling] = profiles[id]
   return {
-    power, braking, handling,
+    power, braking, handling, halfLength:HALF_CAR*lengthScale(id),
     speed:0, slide:0, x:0, distance:0, acceleration:0, wheelTravel:0,
     steer:0, yaw:0, yawRate:0, heading:0, roll:0,
     driftAngle:0, driftScore:0,
@@ -109,18 +114,21 @@ export function updateSpeed(run:Run, input:Input, drifting:boolean) {
 
 // Test the longitudinal and lateral axes of both oriented car bodies.
 // The shallowest overlap gives the direction from the first car to the second.
-type Body=Pick<Run,'x'|'distance'|'yaw'>
+type Body=Pick<Run,'x'|'distance'|'yaw'|'halfLength'>
 export function contact(a:Body,b:Body) {
   const dx=b.x-a.x, dz=b.distance-a.distance
-  if (dx*dx+dz*dz>=25) return
+  const la=a.halfLength, lb=b.halfLength
+  // Bound the sum of both corner radii without taking square roots.
+  if (dx*dx+dz*dz>=2*(la*la+lb*lb+2)) return
   const ax=Math.sin(a.yaw), az=Math.cos(a.yaw)
   const bx=Math.sin(b.yaw), bz=Math.cos(b.yaw)
   const cosine=Math.abs(ax*bx+az*bz)
   const sine=Math.abs(ax*bz-az*bx)
-  const length=HALF_CAR*(1+cosine)+sine
-  const width=1+cosine+HALF_CAR*sine
   let depth=Infinity, nx=0, nz=0
-  for (const [x,z,span] of [[ax,az,length],[az,-ax,width],[bx,bz,length],[bz,-bx,width]]) {
+  for (const [x,z,span] of [
+    [ax,az,la+lb*cosine+sine],[az,-ax,1+cosine+lb*sine],
+    [bx,bz,lb+la*cosine+sine],[bz,-bx,1+cosine+la*sine]
+  ]) {
     const distance=dx*x+dz*z
     const overlap=span-Math.abs(distance)
     if (overlap<=0) return

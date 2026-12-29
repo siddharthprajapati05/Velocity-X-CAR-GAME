@@ -285,3 +285,8 @@ body.driving {display:block;overflow:hidden;min-height:0}
 #knockoutNotice {grid-column:1/-1;text-align:center;color:#ffdf99;font-size:12px;letter-spacing:0}
 #knockoutNotice:empty {display:none}
 #hud:has(#knockout:not([hidden])) #nyFork {top:calc(4vh + 104px)}
+
+#hud:has(#skipEntry:not([hidden])){background:linear-gradient(#0b14242e,transparent 18%,transparent 78%,#0b142473)}
+#hud:has(#skipEntry:not([hidden]))>:not(#skipEntry,#pauseMenu){display:none}
+#skipEntry{pointer-events:auto;position:absolute;bottom:4vh;right:3vw;padding:10px 14px;background:#101724bf;border:1px solid #ffffff50;border-radius:9px}
+#skipEntry:hover{background:#141920}
