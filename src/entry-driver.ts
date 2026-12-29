@@ -35,7 +35,7 @@ function footShadows(root:T.Group){
   }
 }
 
-export function entryDriver(root:T.Group,face?:T.Texture){
+export function entryDriver(root:T.Group,face?:T.Texture,profile?:T.Texture){
   const kit=racingFabric()
   const body=new T.Group()
   body.name='Jacket'
@@ -46,7 +46,7 @@ export function entryDriver(root:T.Group,face?:T.Texture){
     [.22,.149,.113],[.274,.161,.115],[.334,.181,.122],[.397,.195,.129],
     [.435,.21,.123],[.466,.223,.116],[.495,.211,.104],[.518,.157,.092],
     [.541,.108,.083],[.548,.086,.077],[.553,.089,.079],[.593,.083,.074],[.598,.064,.059]
-  ],1,'jacket',48)
+  ],1,'jacket',32)
   // Blend the jacket from pelvis to rib cage. This lets the driver rotate
   // his hips past the pillar without pushing his head into the windshield.
   const waist=new T.Bone(),chest=new T.Bone()
@@ -64,7 +64,7 @@ export function entryDriver(root:T.Group,face?:T.Texture){
   torso.bind(new T.Skeleton([waist,chest]))
   torso.frustumCulled=false
   body.add(torso)
-  const head=driverHead(body,face)
+  const head=driverHead(body,face,profile)
   const shadows=footShadows(root)
   const limbs=[-1,1].map(side=>({
     side,arm:limb(root,side,true,kit.arm),leg:limb(root,side,false,kit.leg),
@@ -73,8 +73,9 @@ export function entryDriver(root:T.Group,face?:T.Texture){
   }))
   root.traverse(obj=>{
     if(obj instanceof T.Mesh && !obj.material.transparent){
-      obj.castShadow=true
-      obj.receiveShadow=true
+      obj.castShadow=false
+      // The course shadow texels are several centimetres wide.
+      obj.receiveShadow=obj.parent!==head
     }
   })
 

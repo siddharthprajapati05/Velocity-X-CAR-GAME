@@ -7,8 +7,8 @@ const ink='#14151a',graphite='#24262e',ivory='#eee8dc',red='#c60e23'
 // Draw each pattern once and share it between left and right via mirrored UVs.
 function pattern(piece:Piece){
   const canvas=document.createElement('canvas')
-  canvas.width=piece==='jacket'?1024:512
-  canvas.height=piece==='boot'||piece==='glove'?256:768
+  canvas.width=piece==='jacket'?768:384
+  canvas.height=piece==='boot'||piece==='glove'?192:512
   const c=canvas.getContext('2d')!
   c.scale(canvas.width/1024,canvas.height/768)
   function paint(color:string,path:string){
@@ -125,10 +125,7 @@ export function racingFabric(){
     const map=typeof Path2D==='undefined'?null:pattern(piece)
     if(map)maps.set(piece,map)
     const leather=piece==='boot'||piece==='glove'
-    return new T.MeshPhysicalMaterial({
-      map,vertexColors:true,roughness:leather ? .55 : .86,sheen:leather ? .08 : .23,
-      sheenColor:0x878893,sheenRoughness:.83,bumpMap:map,bumpScale:.00065
-    })
+    return new T.MeshStandardMaterial({map,vertexColors:true,roughness:leather ? .55 : .82})
   }
   return {
     jacket:material('jacket'),arm:material('arm'),leg:material('leg'),

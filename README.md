@@ -14,7 +14,7 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 
 ## Starting a drive
 
-At the start of each drive or retry, the driver opens the selected car’s door, climbs in and closes it. The camera then moves behind the car. Hold **W** or **↑** during the animation to launch a solo run or start the race countdown once the grid is ready. The game clock and opponents wait for the animation to finish. Press **Enter** or click **Skip intro** to skip it. **Esc** pauses the animation.
+Races load the five opponents before the intro starts. At the start of each drive or retry, the driver opens the selected car’s door, climbs in and closes it. The camera then moves behind the car. Hold **W** or **↑** during the animation to launch a solo run or start the race countdown. The game clock and opponents wait for the animation to finish. Press **Enter** or click **Skip intro** to skip it. **Esc** pauses the animation.
 
 ## Elimination
 
@@ -90,7 +90,7 @@ The sandstone tunnel runs from 1,730 m to 2,730 m. Five of the map’s 44 nitro 
 
 Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**. **Original GLB** downloads the unmodified model.
 
-Choose one of eight body colors or use the multicolor **+** to open your system color picker. Try **Gloss**, **Satin** or **Matte** in the 3D preview. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
+Choose one of eight body colors or use the multicolor **+** to open your system color picker. Each paint blends darker and lighter shades along the bodywork. Move **Shade** left to deepen the color or right to lighten it. The center gives the base shade. Choosing a new color centers the slider. Switch between **Gloss**, **Satin** and **Matte** to change the reflections while keeping your shade. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
 
 Each car has its own saved paint in browser storage. If storage is blocked, the selection lasts for the current session. Collection thumbnails remain monochrome. [Showroom background and generation prompt](src/SHOWROOM.md)
 

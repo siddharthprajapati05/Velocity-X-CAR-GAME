@@ -30,9 +30,9 @@ export function surface(cols:number,rows:number,point:(u:number,v:number,p:T.Vec
   return g
 }
 
-export function loft(profile:Section[],side=1,cloth?:'jacket'|'arm'|'leg',columns=36){
+export function loft(profile:Section[],side=1,cloth?:'jacket'|'arm'|'leg',columns=24){
   const bottom=profile[0][0],top=profile.at(-1)![0]
-  const subdivisions=cloth?5:1
+  const subdivisions=cloth?3:1
   const rows=(profile.length-1)*subdivisions
   const folds=cloth==='arm'?[-.53,-.405,-.366,-.324,-.302,-.27,-.183,-.08]:
     cloth==='leg'?[-.787,-.753,-.72,-.631,-.51,-.472,-.42,-.365,-.22,-.158,-.122]:

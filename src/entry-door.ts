@@ -30,6 +30,51 @@ const headroom:Record<string,[number,number]>={
   'pagani-huayra':[.98,.018]
 }
 
+// A single body mesh can include the entire car. Reject triangles wholly
+// outside any one plane, keeping every triangle crossing a seam for the GPU
+// to clip exactly. Only the small index buffer is new. Its vertex attributes
+// are owned by the original car and remain valid across retries.
+const panels=new WeakMap<T.Mesh,T.BufferGeometry|null>()
+function doorSurface(mesh:T.Mesh,local:T.Matrix4,planes:T.Plane[]){
+  const cached=panels.get(mesh)
+  if(cached!==undefined)return cached
+  const source=mesh.geometry as T.BufferGeometry
+  const pos=source.attributes.position
+  const flags=new Uint8Array(pos.count)
+  const v=new T.Vector3()
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).applyMatrix4(local)
+    let mask=0
+    for(let j=0;j<planes.length;j++){
+      if(planes[j].distanceToPoint(v)<-.00001)mask|=1<<j
+    }
+    flags[i]=mask
+  }
+  const idx=source.index?.array
+  const selected:number[]=[]
+  const count=idx?.length??pos.count
+  for(let i=0;i<count;i+=3){
+    const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2
+    if(!(flags[a]&flags[b]&flags[c]))selected.push(a,b,c)
+  }
+  let surface:T.BufferGeometry|null=null
+  if(selected.length===count)surface=source
+  else if(selected.length){
+    surface=new T.BufferGeometry().setIndex(selected)
+    for(const [key,attr] of Object.entries(source.attributes))surface.setAttribute(key,attr)
+    if(!source.boundingSphere)source.computeBoundingSphere()
+    surface.boundingSphere=source.boundingSphere
+  }
+  panels.set(mesh,surface)
+  function release(){
+    source.removeEventListener('dispose',release)
+    panels.delete(mesh)
+    if(surface!==source)surface?.dispose()
+  }
+  source.addEventListener('dispose',release)
+  return surface
+}
+
 export function entryDoor(rig:T.Group,car:T.Group,id:string){
   const [frontZ,rearZ,sill,belt,roof,width,handleY,gripZ,style]=doors[id]
   const scale=lengthScale(id)
@@ -45,8 +90,7 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   rig.add(hinge)
 
   // Most source models merge the two doors, glass and bodywork by material.
-  // Clip two instances of the same geometry along complementary planes. This
-  // preserves the original UVs, custom paint and normals right up to the seam.
+  // Clip the shell and its moving panel along complementary planes.
   const slope=(front-.09*scale)/(roof-belt)
   const planes=[
     new T.Plane(new T.Vector3(1,.23,0),-width+.27-.23*belt),
@@ -69,22 +113,22 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
     if(!geometry.boundingBox)geometry.computeBoundingBox()
     box.copy(geometry.boundingBox!).applyMatrix4(local)
     if(planes.some(p=>!box.intersectsPlane(p) && p.distanceToPoint(box.getCenter(vertex))<0))return
+    const surface=doorSurface(mesh,local,planes)
+    if(!surface)return
     let pair=materials.get(mesh.material)
     if(!pair){
       const body=mesh.material.clone(),door=mesh.material.clone()
       body.clippingPlanes=outside
       body.clipIntersection=true
       door.clippingPlanes=inside
-      body.clipShadows=door.clipShadows=true
       pair={body,door}
       materials.set(mesh.material,pair)
     }
     originals.set(mesh,mesh.material)
     mesh.material=pair.body
-    const part=new T.Mesh(geometry,pair.door)
+    const part=new T.Mesh(surface,pair.door)
     part.matrixAutoUpdate=false
     part.matrix.copy(local)
-    part.castShadow=true
     panel.add(part)
   })
 
@@ -100,7 +144,7 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   pad(width-.15,(belt+sill)/2-.018,center,.092,belt-sill-.054,front-rear-.086,0x161a23)
   pad(width-.21,belt-.17,center,.06,.08,front-rear-.25,0x30343c)
   pad(width-.239,belt-.12,center,.036,.027,.26,0xa7adb5)
-  const panelWorld=new T.Matrix4()
+  const panelWorld=new T.Matrix4(),world=new T.Matrix4()
   return {
     hinge,lift,width,sill,rear,center,handleY,handleZ,headroom:headroom[id],
     move(amount:number){
@@ -108,7 +152,7 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
       hinge.updateMatrix()
       panel.updateMatrix()
       panelWorld.multiplyMatrices(hinge.matrix,panel.matrix)
-      const world=new T.Matrix4().multiplyMatrices(rig.matrixWorld,panelWorld)
+      world.multiplyMatrices(rig.matrixWorld,panelWorld)
       planes.forEach((plane,i)=>{
         inside[i].copy(plane).applyMatrix4(world)
         outside[i].copy(plane).negate().applyMatrix4(rig.matrixWorld)

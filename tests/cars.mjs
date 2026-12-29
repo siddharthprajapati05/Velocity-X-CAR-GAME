@@ -1,12 +1,12 @@
 import { outlets } from '../src/exhaust-flames.ts'
-import { createPainter, savePaint, savedPaint } from '../src/paint.ts'
+import { createPainter, paintShades, palette, savePaint, savedPaint } from '../src/paint.ts'
 import { fitCar } from '../src/car-fit.ts'
 import { poseWheels } from '../src/wheels.ts'
 import assert from 'node:assert/strict'
 import {test,after} from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { Box3, Group, Raycaster, Texture, Vector3 } from 'three'
+import { Box3, Group, Raycaster, ShaderLib, Texture, Vector3 } from 'three'
 import { entryDoor } from '../src/entry-door.ts'
 import { entryDriver } from '../src/entry-driver.ts'
 import {loader,draco} from './load.mjs'
@@ -65,13 +65,19 @@ for (const {id,source,yaw} of cars) {
     assert.ok(triangles>10000)
     const original=new Map()
     scene.traverse(m=>{if(m.isMesh)original.set(m,m.material)})
-    const painter=createPainter(scene,id)
+    const painter=createPainter(scene,id,height)
     assert.ok(painter)
     painter.apply({color:'#02fc7a',finish:'gloss'})
     const custom=[...original.keys()].filter(m=>m.material!==original.get(m))
     assert.ok(custom.length>0 && custom.length<original.size)
     const paintedBounds=new Box3()
     for(const panel of custom) {
+      const {position,paintHeight}=panel.geometry.attributes
+      assert.equal(paintHeight.count,position.count)
+      for(const i of [0,Math.floor(position.count/2),position.count-1]){
+        const y=new Vector3().fromBufferAttribute(position,i).applyMatrix4(panel.matrixWorld).y
+        assert.ok(Math.abs(paintHeight.getX(i)*height-y)<.0001)
+      }
       assert.equal(panel.material.color.getHexString(),'02fc7a')
       assert.doesNotMatch(original.get(panel).name,/glass|tire|tyre|window|rim|light/i)
       paintedBounds.expandByObject(panel,true)
@@ -83,9 +89,18 @@ for (const {id,source,yaw} of cars) {
     })
     const material=custom[0].material
     const gloss=material.roughness
-    painter.apply({color:'#ab021c',finish:'satin'})
+    painter.apply({color:'#ab021c',finish:'satin',shade:-3})
     const satin=material.roughness
+    const clone=material.clone()
+    const shader={...ShaderLib.physical,uniforms:{}}
+    clone.onBeforeCompile(shader)
+    assert.match(shader.vertexShader,/vPaintHeight=paintHeight/)
+    assert.match(shader.fragmentShader,/tone \+ paintShade/)
+    assert.ok(shader.uniforms.paintShade.value<0)
+    assert.deepEqual([shader.uniforms.paintDeep,shader.uniforms.paintHighlight].map(u=>'#'+u.value.getHexString()),paintShades('#ab021c'))
+    clone.dispose()
     painter.apply({color:'#ab021c',finish:'matte'})
+    assert.equal(material.shade.value,0)
     assert.ok(gloss<satin && satin<material.roughness)
     assert.equal(material.color.getHexString(),'ab021c')
     painter.apply(null)
@@ -112,6 +127,17 @@ for (const {id,source,yaw} of cars) {
   })
 }
 
+test('preset and custom paints have ordered shades, including neutral colors',()=>{
+  const brightness=hex=>{
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16))
+    return .2126*r+.7152*g+.0722*b
+  }
+  for(const color of [...palette.map(p=>p[1]),'#309a71','#808080','#000000','#ffffff']){
+    const [dark,light]=paintShades(color).map(brightness)
+    assert.ok(dark<light && dark<=brightness(color) && brightness(color)<=light,color)
+  }
+})
+
 test('paint persists per vehicle and resets independently',async()=>{
   const storage=new Map()
   globalThis.localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)??null}
@@ -122,11 +148,12 @@ test('paint persists per vehicle and resets independently',async()=>{
     assert.deepEqual(savedPaint('bmw-m3'),custom)
     savePaint('bmw-m3',null)
     savePaint(first,custom)
-    savePaint(second,{color:'#1a437a',finish:'matte'})
+    savePaint(second,{color:'#1a437a',finish:'matte',shade:3})
     const reloaded=await import('../src/paint.ts?reloaded')
     assert.equal(reloaded.savedPaint('bmw-m3'),null)
     assert.deepEqual(reloaded.savedPaint(first),custom)
     assert.equal(reloaded.savedPaint(second).finish,'matte')
+    assert.equal(reloaded.savedPaint(second).shade,3)
     savePaint(first,null)
     assert.equal(reloaded.savedPaint(first),null)
     assert.equal(savedPaint(second).finish,'matte')
@@ -142,11 +169,61 @@ test('showroom is embedded in the standalone game',async()=>{
   assert.ok(html.includes('id="restore"'))
 })
 
+test('intro face uses the embedded front and profile portraits on a continuous mesh',async()=>{
+  for(const name of ['driver-face','driver-profile']){
+    assert.ok(html.includes(await readFile('src/'+name+'.jpg','base64')),name)
+  }
+  const actor=new Group(),front=new Texture(),profile=new Texture()
+  const driver=entryDriver(actor,front,profile)
+  const face=actor.getObjectByName('Driver face')
+  const hair=actor.getObjectByName('Swept hair')
+  assert.ok(!face.receiveShadow)
+  assert.equal(face.geometry.drawRange.count,hair.geometry.drawRange.start)
+  const {position,normal,uv,sidePortrait}=face.geometry.attributes
+  assert.equal(normal,hair.geometry.attributes.normal)
+  assert.equal(position,hair.geometry.attributes.position)
+  for(const attr of [uv,sidePortrait]){
+    assert.equal(attr.count,position.count)
+    assert.ok(attr.array.every(x=>x>=0 && x<=1))
+  }
+  let cheekBlend=false
+  for(let i=0;i<position.count;i++){
+    const weight=sidePortrait.getZ(i)
+    if(Math.abs(position.getY(i))>.04)continue
+    if(position.getZ(i)>.093)assert.equal(weight,0)
+    if(position.getZ(i)<0)assert.equal(weight,1)
+    if(weight>.2 && weight<.8)cheekBlend=true
+  }
+  assert.ok(cheekBlend)
+  for(const mesh of [face,hair]){
+    const shader={...ShaderLib.standard,uniforms:{}}
+    mesh.material.onBeforeCompile(shader)
+    assert.equal(mesh.material.map,front)
+    assert.equal(shader.uniforms.profileMap.value,profile)
+    assert.match(shader.vertexShader,/vSidePortrait=sidePortrait/)
+    assert.match(shader.fragmentShader,/mix\(faceColor,sideColor,vSidePortrait.z\)/)
+  }
+  driver.dispose()
+})
+
 function checkDriver(car,height,id){
   const rig=new Group(),actor=new Group(),portrait=new Texture()
   rig.add(car,actor)
   const entry=entryDriver(actor,portrait)
   const door=entryDoor(rig,car,id)
+  function triangles(group){
+    let count=0
+    group.traverseVisible(mesh=>{
+      if(!mesh.isMesh)return
+      const g=mesh.geometry
+      count+=Math.min((g.index??g.attributes.position).count,g.drawRange.count)/3
+    })
+    return count
+  }
+  assert.ok(triangles(actor)<40000,'driver triangle budget')
+  assert.ok(triangles(door.hinge)<triangles(car)*.2,id+' moving panel excludes unrelated bodywork')
+  const panels=door.hinge.children[0].children.filter(m=>m.isMesh)
+  assert.ok(panels.length>0,id+' has visible exterior door geometry')
   const head=actor.getObjectByName('Driver head')
   assert.equal(head.getObjectByName('Driver face').material.map,portrait)
   assert.ok(head.getObjectByName('Swept hair'))
@@ -175,5 +252,8 @@ function checkDriver(car,height,id){
   assert.ok(top<height,id+' seated head clears roof height')
   entry.dispose()
   door.dispose()
+  const retry=entryDoor(rig,car,id)
+  panels.forEach((panel,i)=>assert.equal(retry.hinge.children[0].children[i].geometry,panel.geometry))
+  retry.dispose()
   rig.remove(car)
 }

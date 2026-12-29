@@ -1,27 +1,27 @@
 import * as T from 'three'
 import { entryDoor } from './entry-door.ts'
 import { entryDriver } from './entry-driver.ts'
-import { reflectVehicle } from './winter-pavement.ts'
 
 export const entryDuration=4.85
 
-export function driverEntry(rig:T.Group,car:T.Group,id:string,height:number,face?:T.Texture){
+export function driverEntry(rig:T.Group,car:T.Group,id:string,height:number,face?:T.Texture,profile?:T.Texture){
   const actor=new T.Group()
   actor.name='Starting driver'
   rig.add(actor)
-  const driver=entryDriver(actor,face)
+  const driver=entryDriver(actor,face,profile)
   const door=entryDoor(rig,car,id)
-  reflectVehicle(actor)
-  reflectVehicle(door.hinge)
   const eye=new T.Vector3(),aim=new T.Vector3()
   const shot=new T.PerspectiveCamera()
   const {smoothstep,lerp}=T.MathUtils
   return {
     // The normal driving camera is already placed. Blend back to its exact
     // position, rotation and lens, including track-specific elevation.
-    frame(time:number,camera:T.PerspectiveCamera){
+    frame(time:number,camera:T.PerspectiveCamera,loading=false){
       rig.updateWorldMatrix(true,false)
       driver.pose(time,door,height)
+      // Keep the chase view while the grid loads so the arriving cars'
+      // buffers and materials reach the GPU before the camera moves.
+      if(loading)return
       const arc=smoothstep(time,0,3.5)
       const seated=smoothstep(time,1.85,3.46)
       const follow=smoothstep(time,3.68,entryDuration)

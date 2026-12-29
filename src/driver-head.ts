@@ -4,116 +4,140 @@ import { combine,loft,part,surface } from './driver-mesh.ts'
 const {lerp,smoothstep}=T.MathUtils
 const {cos,sin,PI}=Math
 
-// Horizontal sections through the jaw, cheekbones, temples and skull.
-// First column is the Home portrait row, then half breadth, front and back
-// in millimetres from the ear axis. The last column follows the face center.
+// Measurements in mm from eye level and the ear axis. Each ring gives
+// height, half breadth, forward and rear limits. Taper the mandible toward
+// the chin instead of projecting the beard onto the underside of the jaw.
 const sections=[
-  [306,  0,  61,  61,404],
-  [303, 28,  85,  34,405],
-  [295, 44,  93,   5,406],
-  [280, 57,  91, -26,408],
-  [263, 66,  92, -50,410],
-  [248, 69,  94, -68,413],
-  [225, 70,  92, -83,418],
-  [201, 76,  91, -96,421],
-  [175, 75,  87,-101,423],
-  [153, 74,  95,-101,426],
-  [123, 76,  94, -96,430],
-  [ 96, 73,  87, -85,432],
-  [ 69, 61,  67, -67,434],
-  [ 48, 39,  43, -41,435],
-  [ 37,  0,   0,   0,435]
+  [-104, 0, 85, 85],[-102,17, 99, 62],[-96,32,105, 33],[-88,46,106, 12],
+  [-80,56,104,-10],[-72,62,101,-25],[-60,66,103,-44],[-48,68,103,-61],
+  [-34,70,100,-74],[-19,72, 98,-84],[ -8,73, 95,-89],[  0,73, 94,-92],
+  [ 12,74, 99,-94],[ 21,75,101,-94],[ 35,76, 97,-93],[ 51,77, 94,-89],
+  [ 67,78, 94,-82],[ 81,79, 98,-74],[ 95,73, 94,-61],[108,61, 81,-44],
+  [117,44, 66,-25],[123,25, 47, -4],[126, 0, 23, 23]
 ]
 
-function portraitUV(uv:T.Vector2,x:number,y:number){
-  uv.set(x/1024,1-y/1536)
+function section(i:number,t:number,k:number){
+  const b=sections[i][k],c=sections[i+1][k]
+  const a=sections[Math.max(i-1,0)][k],d=sections[Math.min(i+2,sections.length-1)][k]
+  return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
 }
 
-function faceGeometry(){
-  return surface(96,70,(u,v,p,uv)=>{
-    const row=v*(sections.length-1)
-    const i=Math.min(Math.floor(row),sections.length-2)
-    const [py,breadth,front,back,center]=sections[i].map((a,j)=>lerp(a,sections[i+1][j],row-i))
-    const angle=(u-.5)*2*PI, facing=cos(angle)
+// Project the portrait straight onto the central features and blend into
+// the side photograph across the outer cheek. Both use 1254 px references.
+function headGeometry(){
+  const columns=96,steps=4,rows=(sections.length-1)*steps
+  const profile:number[]=[]
+  const g=surface(columns,rows,(u,v,p,uv)=>{
+    const r=v*(sections.length-1),i=Math.min(Math.floor(r),sections.length-2)
+    const ring=(k:number)=>section(i,r-i,k)
+    const h=ring(0),breadth=ring(1),front=ring(2),back=ring(3)
+    const angle=(u-.5)*2*PI,f=cos(angle)
     const x=breadth*sin(angle),ax=Math.abs(x)
-    const y=(175-py)*.842
-    const bulge=(cx:number,cy:number,w:number,h:number)=>
-      Math.exp(-(((ax-cx)/w)**2+((py-cy)/h)**2))
-    // Flatter across the cheeks, with inset orbits and a distinct bridge,
-    // tip, nostrils, upper lip and chin visible as the head turns.
-    const depth=front*Math.max(0,facing)**.74
-      +12*bulge(0,196,10,32)+15*bulge(0,216,13,12)+7*bulge(12,221,6,6)
-      -5*bulge(32,174,18,11)+4*bulge(35,155,24,9)+6*bulge(43,201,20,18)
-      +4*bulge(0,246,26,5)+4*bulge(0,257,19,5)-3*bulge(0,270,21,6)
-    const jaw=smoothstep(py,219,302)
-    const z=facing>=0?depth:Math.min(0,back)*-facing
-    p.set(x,y+jaw*16*(1-facing)*smoothstep(306-py,0,8)+9*smoothstep(py,296,306),z+Math.max(0,back)*(1-Math.max(0,facing))).multiplyScalar(.001)
+    const bulge=(cx:number,cy:number,w:number,height:number)=>
+      Math.exp(-(((ax-cx)/w)**2+((h-cy)/height)**2))
+    const mid=(front+back)/2
+    const flatter=.31*smoothstep(h,-98,-60)*(1-smoothstep(h,40,83))
+    const depth=mid+(front-mid)*f*(1+flatter*Math.max(0,1-f*f)*smoothstep(f,0,.65))
+    const nose=10*bulge(0,-16,9,25)+14*bulge(0,-31,12,10)
+      +7*bulge(13,-35,5,5)-3*bulge(9,-39,4,2.5)
+    const eyes=-6*bulge(31,1,19,9)+2*bulge(31,0,13,4)+3*bulge(33,12,22,6)
+    const mouth=3.4*bulge(0,-55,24,4)+4.6*bulge(0,-64,20,4)
+      -2*bulge(0,-60,23,1.5)-2*bulge(0,-73,18,5)
+    const features=nose+eyes+mouth+5*bulge(43,-17,19,15)+2*bulge(0,-89,20,9)
+    const crown=smoothstep(h,51,88)*(1-smoothstep(h,110,126))
+    const wave=crown*(1.1*sin(23*angle+h*.085)+.65*cos(37*angle+h*.11))
+    const z=depth+features*smoothstep(f,.35,.8)+f*wave
+    const y=h+crown*(wave-.075*x)+.085*x*smoothstep(h,78,120)
+    p.set(x+wave*sin(angle)-4*crown,y,z).multiplyScalar(.001)
 
-    // Narrow the part of the scalp under the hair, leaving the temples
-    // and the shape of the exposed forehead intact.
-    const crown=smoothstep(y,16+39*smoothstep(facing,.18,.94),72)
-    p.x*=1-.167*crown
-    p.z*=1-.172*crown
-
-    // Correct the portrait's tilt. Its near cheek also supplies the skin
-    // behind the far temple so the cutout's transparent border never shows.
-    const temple=smoothstep(ax,42,74)
-    const offset=-x*lerp(1.148,x>0?1.14:.924,temple)
-    const edge=lerp(x>0?356:472,x>0?391:418,smoothstep(py,244,305))
-    const side=1-smoothstep(facing,.16,.58)
-    const tx=lerp(center+offset,edge,side)
-    const ty=lerp(py+.145*(tx-center),Math.max(200,py-7),side)
-    portraitUV(uv,tx,ty)
-    return .94-.24*side-.21*jaw-.20*temple
+    const hair=smoothstep(y,54,79)
+    const faceX=640-4.56*x-9*smoothstep(-y,67,104)
+    const faceY=615-5.16*y
+    uv.set(lerp(faceX,628-4.8*x,hair)/1254,1-lerp(faceY,318-4.14*(h-60),hair)/1254)
+    const side=1-smoothstep(f,.33,.69)
+    // Keep the ear on its own shell. Underneath, use neighbouring skin and
+    // sideburns, with the nape continuing around the back of the skull.
+    const sideY=608-4.86*h+62*smoothstep(h,94,126)
+    let sideX=705-4.92*z
+    const earBand=smoothstep(sideY,513,600)*(1-smoothstep(sideY,780,852))
+    sideX-=earBand*54*smoothstep(sideX,592,682)*(1-smoothstep(sideX,695,772))
+    sideX+=earBand*32*smoothstep(sideX,730,804)*(1-smoothstep(sideX,804,930))
+    const nape=1-smoothstep(h,-75,0)
+    sideX-=smoothstep(sideX,863,1170)*(118+120*nape+95*smoothstep(h,62,117))
+    profile.push(sideX/1254,1-sideY/1254,side)
+    return (.86-.11*side-.18*smoothstep(-h,82,105))*(1+.055*wave)
   })
+  g.setAttribute('sidePortrait',new T.Float32BufferAttribute(profile,3))
+  const normal=g.getAttribute('normal')
+  const n=new T.Vector3(),other=new T.Vector3()
+  for(let row=0;row<=rows;row++){
+    const first=row*(columns+1),last=first+columns
+    if(row===0 || row===rows){
+      for(let k=first;k<=last;k++)normal.setXYZ(k,0,row===0?-1:1,0)
+    }else{
+      n.fromBufferAttribute(normal,first).add(other.fromBufferAttribute(normal,last)).normalize()
+      for(const k of [first,last])normal.setXYZ(k,n.x,n.y,n.z)
+    }
+  }
+  // Shared vertices and normals at the material boundary prevent a line
+  // across the forehead as the head turns under the track lighting.
+  const start=17*steps*columns*6
+  const hair=new T.BufferGeometry().setIndex(g.index)
+  for(const [key,attribute] of Object.entries(g.attributes))hair.setAttribute(key,attribute)
+  hair.setDrawRange(start,g.index!.count-start)
+  g.setDrawRange(0,start)
+  return {face:g,hair}
 }
 
-function hairGeometry(){
-  // The hairline drops behind the ears. The crown sweeps back from a
-  // higher forelock, with irregular ridges following the direction of growth.
-  return surface(96,32,(u,v,p,uv)=>{
-    const a=(u-.5)*2*PI,x=sin(a),z=cos(a)
-    const front=smoothstep(z,.21,.92)
-    const fade=smoothstep(z,-.7,.09)
-    const line=-.055+.072*fade+.041*front+.002*sin(7*a)+.002*cos(12*a)
-    const t=lerp(Math.asin(line/.122),PI/2,v)
-    const lift=smoothstep(v,0,.29)
-    const wave=sin(31*a+v*6)+.58*sin(53*a-v*11)+.3*sin(67*a+v*9)
-    const volume=lift*(.007+.013*front+.0022*wave)
-    const radius=cos(t)*lerp(.83,1,smoothstep(v,0,.095))
-    p.set(x*radius*(.085+volume)-.008*v,
-      (.123+volume*radius)*sin(t)+(.004-.012*x)*front*lift*radius,
-      z*radius*(.107+volume)-.002+.008*front*lift)
-    // Use only hair from the original portrait, including its highlights.
-    const px=423-95*x*radius+6*sin(5*v)
-    const py=lerp(92,22,smoothstep(v,0,.88))+12*x*x-6*x
-    portraitUV(uv,px,py)
-    return lerp(.41,.84,lift)*(.88+.086*wave)
+function portraitMaterial(front?:T.Texture,profile?:T.Texture){
+  const material=new T.MeshStandardMaterial({
+    map:front??null,color:front?0xffffff:0xb97553,vertexColors:true,roughness:.82
   })
+  if(front && profile)material.onBeforeCompile=shader=>{
+    shader.uniforms.profileMap={value:profile}
+    const link='varying vec3 vSidePortrait;\n'
+    shader.vertexShader=link+'attribute vec3 sidePortrait;\n'+shader.vertexShader.replace(
+      '#include <uv_vertex>','#include <uv_vertex>\nvSidePortrait=sidePortrait;')
+    shader.fragmentShader=link+'uniform sampler2D profileMap;\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>',`
+        vec3 faceColor=texture2D(map,vMapUv).rgb;
+        vec3 sideColor=texture2D(profileMap,vSidePortrait.xy).rgb;
+        diffuseColor.rgb*=mix(faceColor,sideColor,vSidePortrait.z);`)
+  }
+  return material
 }
 
-export function driverHead(body:T.Group,portrait?:T.Texture){
+export function driverHead(body:T.Group,portrait?:T.Texture,profile?:T.Texture){
   const head=new T.Group()
   head.name='Driver head'
   body.add(head)
   head.position.set(0,.705,.016)
-  const skin=new T.MeshStandardMaterial({
-    map:portrait??null,color:portrait?0xffffff:0xb97553,vertexColors:true,roughness:.86
-  })
-  part(head,faceGeometry(),skin).name='Driver face'
+  const {face,hair}=headGeometry()
+  part(head,face,portraitMaterial(portrait,profile)).name='Driver face'
+  const locks=portraitMaterial(portrait,profile)
+  locks.roughness=.72
+  if(!portrait)locks.color.setHex(0x271f1d)
+  part(head,hair,locks).name='Swept hair'
   const ears=[-1,1].map(side=>surface(24,16,(u,v,p,uv)=>{
     const a=(u-.5)*2*PI,b=(v-.5)*PI
-    const w=sin(a)*cos(b),h=sin(b)
-    p.set(side*.076+.012*w,.028*h-.006,.015*cos(a)*cos(b)-.006*h-.007)
-    portraitUV(uv,319-12*cos(a)*cos(b),176-32*h)
-    return .68
+    const w=sin(a)*cos(b),h=sin(b),d=cos(a)*cos(b)
+    const z=19*d-7*h-5
+    const rim=2.3*Math.exp(-(((d*d+h*h-.72)/.19)**2))
+    p.set(side*(73+4*h+rim)+10*w+side*2*d,30*h-15,z).multiplyScalar(.001)
+    uv.set((742-85*d+25*h+16*side*w)/1254,1-(688-133*h)/1254)
+    return .72
   }))
-  combine(head,ears,skin)
-  const hair=new T.MeshStandardMaterial({
-    map:portrait??null,color:portrait?0xffffff:0x271f1d,roughness:.68,vertexColors:true
-  })
-  part(head,hairGeometry(),hair).name='Swept hair'
-  part(body,loft([[.54,.067,.064],[.588,.061,.061],[.625,.053,.055],[.686,.061,.064]]),
-    new T.MeshStandardMaterial({color:0x955c42,roughness:.86}))
+  combine(head,ears,new T.MeshStandardMaterial({map:profile??null,color:profile?0xffffff:0xb97553,vertexColors:true,roughness:.85}))
+  // Keep the track's coarse shadow grid off the close-up. Use a smooth
+  // falloff into the collar and under the chin, retaining directional light.
+  const neck=loft([[.54,.064,.063],[.588,.059,.06],[.607,.055,.056],[.625,.052,.055],[.686,.058,.06]])
+  const {uv,color}=neck.attributes
+  for(let i=0;i<uv.count;i++){
+    const t=uv.getY(i)
+    const shade=.76-.35*smoothstep(t,.43,.85)-.28*(1-smoothstep(t,.27,.43))
+    color.setXYZ(i,shade,shade,shade)
+    uv.setXY(i,(422+65*sin(uv.getX(i)*2*PI))/1254,1-(726-57*t)/1254)
+  }
+  part(body,neck,new T.MeshStandardMaterial({map:profile??null,color:profile?0xefe5e0:0xb97553,vertexColors:true,roughness:.86}))
   return head
 }

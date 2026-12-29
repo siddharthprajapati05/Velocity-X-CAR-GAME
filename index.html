@@ -41,7 +41,7 @@
       <button id="homeNext" aria-label="Next car"><svg><use href="#arrow"/></svg></button>
     </div>
     <div id="studio">
-      <canvas aria-label="3D car preview. Drag to rotate or scroll to zoom."></canvas>
+      <canvas aria-label="Selected car and standing driver"></canvas>
     </div>
     <div id="info" aria-live="polite">
       <div class="maker"><i aria-hidden="true"></i><span id="meta"></span><span id="edition" hidden></span></div>
@@ -56,6 +56,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
         </label>
       </div>
+      <label class="label shadeControl">Shade
+        <input id="paintShade" type="range" min="-4" max="4" step="1" value="0" aria-label="Paint shade">
+      </label>
       <div class="label">Finish</div>
       <div id="finishes" role="group" aria-label="Paint finish">
         <button data-finish="gloss">Gloss</button><button data-finish="satin">Satin</button><button data-finish="matte">Matte</button>

@@ -1,3 +1,5 @@
+import frontUrl from './driver-face.jpg?inline'
+import profileUrl from './driver-profile.jpg?inline'
 import { loadJapan } from './japan/load'
 import { names, type Track } from './tracks'
 import { loadCaldera } from './caldera/load'
@@ -15,7 +17,7 @@ import { loadNewYork } from './nyc/load'
 import { loadTrialCourse } from './trial-course'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import cars from './cars.json' with { type: 'json' }
-import { createPainter, palette, savedPaint, savePaint, type Paint, type Finish } from './paint'
+import { createPainter, palette, paintShades, savedPaint, savePaint, type Paint, type Finish } from './paint'
 import './style.css'
 import './menu.css'
 
@@ -72,6 +74,12 @@ function garage() {
   let loading = false
   let dirty = true
   const driver=createHomeDriver(scene,()=>{dirty=true})
+  const portraits=new T.TextureLoader()
+  const driverFace={front:portraits.load(frontUrl),profile:portraits.load(profileUrl)}
+  for(const map of Object.values(driverFace)){
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+  }
   let showroomLamps:ReturnType<typeof vehicleLights> | undefined
   let lightsOn=true
   function switchLights(enabled:boolean){
@@ -85,13 +93,14 @@ function garage() {
   const paintPanel=el('paint') as HTMLFieldSetElement
   const swatches=el('swatches')
   const colorPicker=el('custom') as HTMLInputElement
+  const shadePicker=el('paintShade') as HTMLInputElement
   const restore=el('restore') as HTMLButtonElement
   const finishes=el('finishes').querySelectorAll('button')
   let painter:ReturnType<typeof createPainter>
   let paint:Paint|null=null
-  const colors=palette.map(([name,color])=>{
+  const colors=palette.map(([name,color,deep,highlight])=>{
     const button=document.createElement('button')
-    button.style.setProperty('--paint',color)
+    button.style.setProperty('--paint',`linear-gradient(155deg,${highlight} 8%,${color} 48%,${deep} 95%)`)
     button.title=name
     button.setAttribute('aria-label',name)
     button.onclick=()=>setPaint({color,finish:paint?.finish??'gloss'})
@@ -106,6 +115,11 @@ function garage() {
     finishes.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.finish===paint?.finish)))
     colorPicker.parentElement!.classList.toggle('selected',!!paint && match<0)
     if (colorPicker.value!==color) colorPicker.value=color
+    const [deep,highlight]=paintShades(color)
+    const shade=value?.shade??0
+    shadePicker.value=String(shade)
+    shadePicker.style.setProperty('--tones',`linear-gradient(to right,${deep},${color},${highlight})`)
+    shadePicker.setAttribute('aria-valuetext',shade===0?'Base':Math.abs(shade)+(shade<0?' darker':' lighter'))
     el('colorName').textContent=!value?'Original':match<0?color.toUpperCase():palette[match][0]
     restore.disabled=!value
     painter?.apply(value)
@@ -113,8 +127,9 @@ function garage() {
     dirty=true
   }
   finishes.forEach(button=>button.onclick=()=>setPaint({
-    color:paint?.color??colorPicker.value,finish:button.dataset.finish as Finish
+    color:paint?.color??colorPicker.value,shade:paint?.shade,finish:button.dataset.finish as Finish
   }))
+  shadePicker.oninput=()=>setPaint({color:colorPicker.value,finish:paint?.finish??'gloss',shade:shadePicker.valueAsNumber})
   colorPicker.oninput=()=>setPaint({color:colorPicker.value,finish:paint?.finish??'gloss'})
   colorPicker.onchange=()=>colorPicker.blur()
   restore.onclick=()=>setPaint(null)
@@ -135,11 +150,9 @@ function garage() {
     driving=on
     renderer.toneMapping=on && track==='desert'?T.NeutralToneMapping:T.NoToneMapping
     renderer.toneMappingExposure=1
-    controls.enabled=!on
     document.body.classList.toggle('driving',on)
     hud.hidden=!on
     if(!on)menu.show(back)
-    canvas.setAttribute('aria-label',on?names[track]:'3D car preview. Drag to rotate or scroll to zoom.')
     resize()
   }
   async function begin(race:boolean,selectedTrack:Track,challenge?:Challenge) {
@@ -155,7 +168,7 @@ function garage() {
       test=drives.get(track)
       if(!test){
         const circuit=track==='japan'?await loadJapan(renderer):track==='caldera'?await loadCaldera(renderer):track==='harbor'?await loadHarbor(renderer):track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
-        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit,driver.texture)
+        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit,driverFace)
         drives.set(track,test)
       }
       if (active === car) {
@@ -187,13 +200,23 @@ function garage() {
     controls.maxDistance = distance*1.8
     const direction = side ? new T.Vector3(-1,0.055,0) : new T.Vector3(-0.84,0.195,0.62)
     camera.position.copy(controls.target).addScaledVector(direction.normalize(),distance)
-    controls.update()
+    if (controls.enabled) controls.update()
+    else camera.lookAt(controls.target)
     dirty = true
   }
+  let introResolution=false
   function resize() {
+    controls.enabled=!driving && menu.page==='garage'
+    canvas.setAttribute('aria-label',driving?names[track]:controls.enabled?
+      '3D car preview. Drag to rotate or scroll to zoom.':'Selected car and standing driver')
     const { clientWidth:w, clientHeight:h } = canvas
     if(!w||!h)return
-    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?(track!=='alpine'?Math.min(1.25,Math.sqrt(1900000/(w*h))):1.5):2))
+    introResolution=driving && !!test?.inIntro
+    const raceScale=track==='alpine'?1.5:Math.min(1.25,Math.sqrt(1900000/(w*h)))
+    // Bound the fill rate on Retina screens during the close-up, then
+    // return to the selected track's regular resolution for gameplay.
+    const scale=introResolution?Math.min(raceScale,Math.sqrt(1280000/(w*h))):raceScale
+    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?scale:2))
     renderer.setSize(w,h,false)
     if (driving) return
     camera.setViewOffset(w,h,w*0.025,0,w,h)
@@ -221,13 +244,13 @@ function garage() {
           release(model.car)
           continue
         }
-        painter=createPainter(model.car,cars[requested].id)
+        painter=createPainter(model.car,cars[requested].id,model.height)
         paintPanel.disabled=!painter
         setPaint(savedPaint(cars[requested].id),false)
         active = model
         menu.ready(!openingTrial)
         scene.add(model.car)
-        driver.seat(model.car,model.longitudinal)
+        driver.stand(model.longitudinal,cars[requested].id)
         shade.scale.y=model.longitudinal
         showroomLamps=vehicleLights(scene,cars[requested].id)
         switchLights(lightsOn)
@@ -344,13 +367,14 @@ function garage() {
     const delta = Math.min(0.05,(time-previous)/1000)
     previous = time
     if (driving) {
+      if(introResolution!==test!.inIntro)resize()
       test!.frame(renderer,delta,canvas.clientWidth/canvas.clientHeight)
       return
     }
     if (!menu.inStudio)return
-    if (controls.autoRotate) controls.update(delta)
+    if (controls.enabled && controls.autoRotate) controls.update(delta)
     if (dirty) {
-      driver.update(menu.page==='home' && !!active,camera,controls.target)
+      driver.update(menu.page==='home' && !!active)
       renderer.render(scene,camera)
     }
     dirty = false

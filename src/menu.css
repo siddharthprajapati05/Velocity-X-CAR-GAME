@@ -28,8 +28,8 @@ header .tabs button{position:relative;font-weight:670;color:#5a606c}
 .garageStart{height:42px;font-size:14px;padding:0 17px}
 #menuStatus:not(:empty){position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);padding:12px 20px;color:white;background:#14171efa;border-radius:9px;text-align:center;font-size:14px;z-index:5;box-shadow:0 4px 30px #0003;pointer-events:none}
 body[data-page=home]:not(.driving){grid-template-rows:auto minmax(360px,1fr) auto}
-body[data-page=home]:not(.driving) main{display:flex;align-items:center;padding:0;background-size:100% 100%,cover,auto;background-position:center,66% center,center}
-body[data-page=home]:not(.driving) #studio{inset:0 0 0 33%}
+body[data-page=home]:not(.driving) main{display:flex;align-items:center;padding:0;user-select:none;background-size:100% 100%,cover,auto;background-position:center,66% center,center}
+body[data-page=home]:not(.driving) #studio{inset:0 0 0 33%;pointer-events:none}
 .homeHero{margin:0 0 0 var(--edge);position:relative}
 .eyebrow{display:flex;align-items:center;gap:12px;text-transform:uppercase;font-size:clamp(11px,1vw,14px);font-weight:820;letter-spacing:.15em}
 .eyebrow i{height:1em;width:2.1em;transform:skew(-21deg);background:repeating-linear-gradient(90deg,var(--accent) 0 24%,transparent 24% 36%)}

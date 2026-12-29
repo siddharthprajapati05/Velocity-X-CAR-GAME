@@ -44,7 +44,7 @@ type Opponent={car:T.Group,rig:T.Group,lamps:ReturnType<typeof vehicleLights>,wh
 export type ReturnPage='home'|'garage'|'career'|'drift'|'elimination'
 
 
-export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},driverFace?:T.Texture) {
+export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},driverFace?:{front:T.Texture,profile:T.Texture}) {
   const {scene,sun,city}=circuit
   const dunes=circuit.desert
   const port=circuit.harbor
@@ -93,10 +93,13 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   let finishTime=0
   let entry:ReturnType<typeof driverEntry> | undefined
   let entryTime=0
+  let entryStarted=false
+  let shadowsReady=false
   const skipEntry=el('skipEntry')
   function endEntry(){
     entry?.dispose()
     entry=undefined
+    camera.userData.driverIntro=false
     skipEntry.hidden=true
   }
   const finish=el('finish')
@@ -226,9 +229,11 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     endEntry()
     const car=rig.children[0] as T.Group
     if(car.children.length){
-      entry=driverEntry(rig,car,current.id,height,driverFace)
+      entry=driverEntry(rig,car,current.id,height,driverFace?.front,driverFace?.profile)
       entryTime=0
-      skipEntry.hidden=false
+      entryStarted=shadowsReady=false
+      camera.userData.driverIntro=true
+      skipEntry.hidden=loading
     }
     if(paused)closePause()
     finish.hidden=true
@@ -274,6 +279,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         reflectVehicle(car)
         scene.add(group)
         opponents.push({car,rig:group,wheels,lamps:vehicleLights(group,groupCar.id)})
+        if(entry)updateHUD()
       }
     } catch(error) {
       if(grid===race) {
@@ -284,6 +290,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     } finally {
       if(grid===race) {
         loading=false
+        if(entry && !loadFailed)skipEntry.hidden=false
         updateHUD()
       }
     }
@@ -495,7 +502,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     }
     if (!paused) {
       if(entry){
-        entryTime+=dt
+        // Decoding the other five GLBs can block the main thread. Start the
+        // clock on the first ready frame and exclude the loading interval.
+        if(!loading){
+          if(entryStarted)entryTime+=dt
+          entryStarted=true
+        }
         if(entryTime>=entryDuration || loadFailed)endEntry()
       }else if (!loading && !loadFailed && !(race?.elimination && run.result)) remainder+=dt
       const finished=!!run.result
@@ -528,7 +540,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       }else if(!entry)el('gear').textContent=sound.update(run.speed,input,!!run.result,driftIntensity(run),run.boosting,{
         brakingNow:run.brakingNow,airborne:trialRun.airborne
       })
-      updateHUD()
+      if(!entry)updateHUD()
     }
     renderGrid()
     positionCar(rig,run,trialRun)
@@ -561,19 +573,25 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     }else if(camera.view?.enabled)camera.clearViewOffset()
     if (!paused) circuit.weather?.(dt)
     const clipping=renderer.localClippingEnabled
+    const shadowUpdates=sun.shadow.autoUpdate
     if(entry){
-      entry.frame(entryTime,camera)
+      entry.frame(entryTime,camera,loading)
       renderer.localClippingEnabled=true
+      // Cars and sun stay fixed on the grid. The driver uses contact
+      // shadows at his feet, so the world shadow map only needs one pass.
+      if(shadowsReady)sun.shadow.autoUpdate=false
     }
     try {
       circuit.prepare?.(renderer,camera,[rig,...opponents.filter(o=>o.rig.visible).map(o=>o.rig)],trialRun)
       renderer.render(scene,camera)
+      if(entry)shadowsReady=true
     } finally {
+      sun.shadow.autoUpdate=shadowUpdates
       renderer.localClippingEnabled=clipping
     }
   }
 
-  return {start,key,pause,frame}
+  return {start,key,pause,frame,get inIntro(){return !!entry}}
 }
 
 export function placeDrivingCamera(camera:T.PerspectiveCamera,view:View,rig:T.Group,yaw:number,roll:number,ratio:number,height:number,extraFov=0,lap?:Lap,halfLength=HALF_CAR) {

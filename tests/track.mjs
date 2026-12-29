@@ -643,6 +643,11 @@ test('wet pass isolates cars, restores renderer state and keeps contact shadows 
   assert.ok(renderer.shadowMap.autoUpdate)
   assert.equal(shader.uniforms.hasImage.value,1)
   assert.deepEqual(shader.uniforms.vehiclePose.value[0].toArray().slice(0,3),[1,-4,1])
+  camera.userData.driverIntro=true
+  update(renderer,scene,camera,[car])
+  assert.equal(passes,1)
+  assert.equal(shader.uniforms.hasImage.value,0)
+  camera.userData.driverIntro=false
   camera.position.set(TUNNEL_X,2,TUNNEL_ENTRY_Z-60)
   car.position.copy(camera.position)
   update(renderer,scene,camera,[car])
@@ -1096,6 +1101,42 @@ test('Neon Harbor dock stacks keep their positions when switching to distant geo
       assert.ok(harbor.projectOntoTrial(point.x,point.z).distanceSquared>15**2)
     }
   }
+})
+
+test('slow grid loading does not advance the intro and the static shadow lasts only through entry',async()=>{
+  const car=new T.Group()
+  car.add(new T.Mesh(new T.BoxGeometry(1.68,1,3),new T.MeshStandardMaterial()))
+  let ready
+  const loading=new Promise(resolve=>{ready=resolve})
+  const pending=drive.start(6,{car,height:1.5},{
+    async loadCar(){await loading;return {car:new T.Group(),height:1.25}},
+    release(){}
+  })
+  const sun=circuit.sun
+  let updates=0
+  const probe={render(s,c){
+    if(sun.shadow.autoUpdate)updates++
+    assert.equal(c.userData.driverIntro,drive.inIntro)
+  }}
+  for(let i=0;i<110;i++)drive.frame(probe,.05,16/9)
+  assert.equal(updates,1)
+  assert.equal(label('prompt'),'Loading grid')
+  assert.ok(drive.inIntro)
+  assert.equal(Math.abs(car.parent.getObjectByName('Driver door').rotation.y),0)
+  ready()
+  await pending
+  drive.frame(probe,.05,16/9)
+  assert.equal(updates,1)
+  assert.equal(sun.shadow.autoUpdate,true)
+  assert.equal(fields.get('skipEntry').hidden,false)
+  frame(1.7)
+  assert.ok(Math.abs(car.parent.getObjectByName('Driver door').rotation.y)>.9)
+  key('Enter')
+  drive.frame(probe,.05,16/9)
+  assert.equal(updates,2)
+  assert.equal(drive.inIntro,false)
+  pauseAndPress('KeyG')
+  garage.remove(car)
 })
 
 test('driver entry holds the grid, supports pause and restores the car on launch, skip or exit',async()=>{

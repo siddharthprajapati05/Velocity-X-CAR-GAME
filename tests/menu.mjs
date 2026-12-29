@@ -16,7 +16,7 @@ function node(){
 test('the offline menu navigates all pages and keeps previews separate from playable modes',()=>{
   const source=readFileSync('Velocity X Garage.html','utf8')
   const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
-  assert.ok(source.includes(readFileSync('src/home-driver.webp','base64')), 'Home driver must be embedded for offline play')
+  assert.ok(source.includes(readFileSync('src/home-driver-standing.webp','base64')), 'Standing Home driver must be embedded for offline play')
   assert.doesNotMatch(html,/Featured track/)
   assert.match(html,/id="homeModel"/)
   const shortcuts=html.slice(html.indexOf('<div class="bindings"'),html.lastIndexOf('</section>'))
