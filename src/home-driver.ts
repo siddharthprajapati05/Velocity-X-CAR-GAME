@@ -30,7 +30,7 @@ export function createHomeDriver(scene:T.Scene, invalidate:()=>void){
   shadow(636,1501,145,24,.86)
   const layers=[new T.CanvasTexture(contact),texture]
   layers.forEach((map,index)=>{
-    const material=new T.SpriteMaterial({map,depthTest:false,depthWrite:false,toneMapped:false})
+    const material=new T.SpriteMaterial({map,sizeAttenuation:false,depthTest:false,depthWrite:false,toneMapped:false})
     const sprite=new T.Sprite(material)
     const height=index===0?contact.height:1536
     sprite.center.set(.5,1-1516/height)
@@ -38,11 +38,14 @@ export function createHomeDriver(scene:T.Scene, invalidate:()=>void){
     sprite.renderOrder=100+index
     group.add(sprite)
   })
+  // From the Aventador's camera target (half its fitted height) to the soles.
+  const referenceFeet=new T.Vector3(-.38,-.5618,HALF_CAR+.21)
   return {
-    stand(scale:number,id:string){
+    stand(scale:number,referenceDistance:number,direction:T.Vector3){
       group.position.set(-.38,0,HALF_CAR*scale+.21)
-      // Compensate for the longer Porsche's wider framing, keeping both soles anchored.
-      group.scale.setScalar(id==='porsche-911-gt3-rs'?1.16:1)
+      // Both sprites use the Aventador's projected size, independent of the
+      // selected car's camera distance. Their anchor still follows its bumper.
+      group.scale.setScalar(1/(referenceDistance-direction.dot(referenceFeet)))
     },
     update(home:boolean){
       group.visible=home && !!texture.image

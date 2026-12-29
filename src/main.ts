@@ -193,13 +193,16 @@ function garage() {
 
   function reset(side = false) {
     const height = active?.height ?? 1.4
-    const distance = Math.max(7.95+Math.max(0,height-1.3)*1.9, 12.9*(active?.longitudinal??1) / camera.aspect)
+    const longitudinal=active?.longitudinal??1
+    const baseDistance=7.95, widthDistance=12.9/camera.aspect
+    const distance=Math.max(baseDistance+Math.max(0,height-1.3)*1.9,widthDistance*longitudinal)
     fitTitle()
     controls.target.set(0,height*0.5,0)
     controls.minDistance = 4.2
     controls.maxDistance = distance*1.8
-    const direction = side ? new T.Vector3(-1,0.055,0) : new T.Vector3(-0.84,0.195,0.62)
-    camera.position.copy(controls.target).addScaledVector(direction.normalize(),distance)
+    const direction = (side ? new T.Vector3(-1,0.055,0) : new T.Vector3(-0.84,0.195,0.62)).normalize()
+    camera.position.copy(controls.target).addScaledVector(direction,distance)
+    if(menu.page==='home')driver.stand(longitudinal,Math.max(baseDistance,widthDistance),direction)
     if (controls.enabled) controls.update()
     else camera.lookAt(controls.target)
     dirty = true
@@ -250,7 +253,6 @@ function garage() {
         active = model
         menu.ready(!openingTrial)
         scene.add(model.car)
-        driver.stand(model.longitudinal,cars[requested].id)
         shade.scale.y=model.longitudinal
         showroomLamps=vehicleLights(scene,cars[requested].id)
         switchLights(lightsOn)
