@@ -2,7 +2,7 @@
 
 This fictional 12 km course draws on the [Japan National Tourism Organization’s Lake Kawaguchi guide](https://www.japan.travel/en/spot/1329/) and [spring blossom views](https://www.japan.travel/en/sg/story/enjoy-mt-fuji-and-beautiful-cherry-blossom-scenery-same-time/). The [Japanese road sign guide](https://wwwtb.mlit.go.jp/kyushu/content/000039668.pdf) informed the blue direction boards. The route and landmark locations are designed for racing.
 
-The built-in image generation tool created the original textures below. WebP copies ship in the offline game. The asphalt uses the existing [tarmac texture](../trial-assets/WINTER.md). Three.js builds the road, terrain, structures, water, shadows and falling petals. The skyline uses two panoramas and instanced, camera-facing cutouts supply the tree canopy and trunks. The map poster in `src/map-previews/japan.jpg` is an in-engine capture.
+The built-in image generation tool created the original textures below. WebP copies ship in the offline game. The asphalt uses the existing [tarmac texture](../trial-assets/WINTER.md). Three.js builds the road, terrain, structures, water, shadows and falling petals. The skyline uses two panoramas and instanced, camera-facing cutouts supply the tree canopy and trunks. The [Japan map preview](../map-previews/japan-sakura.jpg) has a [separate prompt](../map-previews/README.md#japan-sakurajpg).
 
 ## Generation prompts
 

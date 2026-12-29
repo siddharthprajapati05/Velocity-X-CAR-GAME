@@ -10,7 +10,13 @@ Use case: stylized-concept. Create one full bleed panoramic landscape image (wid
 
 New York, USA. Low angle on an empty Brooklyn Bridge road, its gothic stone arch and radiating suspension cables framing Lower Manhattan and One World Trade Center in coral and orange sunset light. Dramatic sun through cables, warm rim lights.
 
-## japan.jpg
+## japan-sakura.jpg
+
+The built-in image generation tool created the Japan tile and poster using this prompt.
+
+Create an original full-bleed, wide 16:9 photorealistic landscape photograph for the Japan map preview in a realistic racing game. A breathtaking spring morning on the northern shore of Lake Kawaguchi. Snow-capped Mount Fuji is the dominant subject, huge and centered, its unmistakable slightly flat summit about 23% down the image against luminous clear blue sky, exquisite white snow gullies and deep blue flanks. Beautiful mature Japanese cherry trees in full, vivid pink blossom fill the left and right foreground, arching into the frame from both sides around the mountain without covering it. Keep lots of richly textured blush and rose-pink blossom clusters within the middle 65% of the frame so they remain visible even when cropped to a square. A few petals drifting in the sunlight. In the middle distance a brilliant blue lake glints to the left of an empty sweeping Japanese lakeside asphalt road with white dashed lane markings and elegant silver guardrails. Low road-level camera, broad graceful bend leading the eye toward Fuji. Warm low morning sun from the left illuminates flowers, soft tree shadows across the dark asphalt. Photographic depth and lifelike natural materials, crisp vivid spring colors. Keep the bottom third mostly asphalt for a menu overlay added later. No people, no cars, no typography, no UI, no lettering, no logos, no watermark, no borders.
+
+## japan.jpg (earlier in-game capture)
 
 Captured at the start of the playable Japan circuit in Three.js. See [Japan scenery and texture sources](../japan/ASSETS.md).
 

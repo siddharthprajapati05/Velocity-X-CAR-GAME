@@ -164,7 +164,7 @@ dialog dd{text-align:right;font-weight:760}
 .mapDivider:after{content:"";height:1px;background:#d5d9df;flex:1}
 .summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg?inline')}
 [data-map=new-york]{--scene:url('./map-previews/new-york.jpg')}
-[data-map=japan]{--scene:url('./map-previews/japan.jpg')}
+[data-map=japan]{--scene:url('./map-previews/japan-sakura.jpg?inline')}
 [data-map=london]{--scene:url('./map-previews/london.jpg')}
 [data-map=paris]{--scene:url('./map-previews/paris.jpg')}
 [data-map=dubai]{--scene:url('./map-previews/dubai.jpg')}
@@ -177,7 +177,7 @@ dialog dd{text-align:right;font-weight:760}
 .mapGrid [data-map=new-york][aria-pressed=false]:after{content:"8 KM"}
 .mapGrid [data-preview][aria-pressed=false]:after{content:"PREVIEW"}
 .mapGrid :is([data-map=new-york],[data-preview])[aria-pressed=false]:after{position:absolute;top:10px;left:10px;font-size:11px;font-weight:800;letter-spacing:.07em;background:#101824ce;border-radius:5px;padding:5px 8px}
-.mapGrid [data-map=japan]:before{background-position:center,center 28%}
+.mapGrid [data-map=japan]:before{background-position:center,center 18%}
 .mapGrid [data-map=alpine]:before{background:linear-gradient(90deg,#05142cca,transparent 86%),var(--scene) center 36%/cover}
 .mapGrid [aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 5px var(--accent)}
 .mapGrid [aria-pressed=true]:after{content:"✓";position:absolute;top:10px;right:10px;border:2px solid white;color:white;border-radius:50%;display:grid;place-items:center;background:var(--accent);height:21px;width:21px;font:800 14px Inter,sans-serif;text-shadow:none}

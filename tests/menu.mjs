@@ -34,8 +34,9 @@ test('the offline menu navigates all pages and keeps previews separate from play
   })
   assert.deepEqual(maps.map(b=>b.dataset.map),['harbor','alpine','new-york','desert','caldera','japan','london','paris','dubai','rio'])
   const css=source.slice(source.indexOf('<style>'),source.indexOf('</style>'))
+  const covers={harbor:'harbor-day',japan:'japan-sakura'}
   for(const {dataset:{map}} of maps){
-    const path=map==='alpine'?'src/trial-assets/Textures/alps.jpg':'src/map-previews/'+(map==='harbor'?'harbor-day':map)+'.jpg'
+    const path=map==='alpine'?'src/trial-assets/Textures/alps.jpg':'src/map-previews/'+(covers[map]??map)+'.jpg'
     assert.ok(css.includes(readFileSync(path,'base64')),map+' must be embedded in the offline menu')
   }
   assert.deepEqual(events.map(b=>b.dataset.play),['race','trial','race','trial'])
