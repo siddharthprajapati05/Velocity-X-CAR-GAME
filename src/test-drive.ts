@@ -68,7 +68,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   const cameraName=el('cameraName')
   let minimap:ReturnType<typeof createMinimap>
   let viewIndex=0
-  let overview=false
+  let overview=true
   const bestTimes = new Map<string,number>()
   let run=newRun(cars[0].id)
   let current=cars[0]
@@ -291,7 +291,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     minimap=createMinimap(map,nitro.markers)
     el('changeCamera').onclick=()=>cycleView()
     el('changeMap').onclick=toggleMap
-    overview=false
+    overview=true
     headlights=lightsOn
     viewIndex=0
     current=cars[index]

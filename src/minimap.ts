@@ -122,18 +122,15 @@ function createGPS(track:Track,items:Pickup[]){
   }
 }
 
-export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
+// The selector and the live HUD share the same scale, finish line and alternate routes.
+export function circuitOutline(track:Track){
   const city=track==='new-york'
   const dunes=track==='desert'
   const port=track==='harbor'
   const volcanic=track==='caldera'
   const fuji=track==='japan'
-  const {circuitPoint}=fuji?japan:volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
-  const {point,mapPoint,route}=fuji?projection(japan):volcanic?projection(caldera):port?projection(harbor):city?projection(manhattan):dunes?projection({length:8000,circuitPoint:m=>roadPoint(m)}):mountain
-  element('mapRivals').replaceChildren?.()
-  element('nearRivals').replaceChildren?.()
-  element('gpsRivals').replaceChildren?.()
-  const gps=createGPS(track,items)
+  const path=fuji?japan:volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
+  const {point,mapPoint,route}=track==='alpine'?mountain:projection(dunes?{length:desert.length,circuitPoint:m=>roadPoint(m)}:path)
   const curve=(a:number,b:number,deck:-1|0|1)=>{
     const coords=[]
     for(let m=a;m<=b;m+=4){
@@ -142,17 +139,27 @@ export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
     }
     return 'M'+coords.join('L')
   }
-  element('mapRoute').setAttribute('d','M'+route.map((base,i)=>{
+  const road='M'+route.map((base,i)=>{
     const p=volcanic && forkAt(i*4)?forkPoint(i*4,5.8,1):base
     return point(p.x,p.z)
   }).join('L')+'Z'+(volcanic?calderaForks.map(f=>curve(f.start,f.end,-1)).join(''):
-    dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):''))
+    dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):'')
   const ranges=volcanic?[[gate,exit]]:port||fuji?[]:city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
-  element('mapTunnel').setAttribute('d',dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
-    const start=circuitPoint(a),end=circuitPoint(b)
+  const tunnel=dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
+    const start=path.circuitPoint(a),end=path.circuitPoint(b)
     return 'M'+point(start.x,start.z)+'L'+point(end.x,end.z)
-  }).join(''))
-  const finish=mapPoint(0,0)
+  }).join('')
+  return {mapPoint,road,tunnel,finish:mapPoint(0,0)}
+}
+
+export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
+  element('mapRivals').replaceChildren?.()
+  element('nearRivals').replaceChildren?.()
+  element('gpsRivals').replaceChildren?.()
+  const gps=createGPS(track,items)
+  const {mapPoint,road,tunnel,finish}=circuitOutline(track)
+  element('mapRoute').setAttribute('d',road)
+  element('mapTunnel').setAttribute('d',tunnel)
   move(element('mapLine'),finish.x,finish.y)
 
   const player=element('mapPlayer'), heading=element('mapHeading')

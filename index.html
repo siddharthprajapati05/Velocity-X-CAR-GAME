@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Velocity X · Alpine Circuit</title>
+  <title>Velocity X</title>
 </head>
 <body data-page="home">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -22,15 +22,14 @@
       <button data-go="home" aria-current="page">Home</button>
       <button data-go="garage">Garage</button>
       <button data-go="modes">Game modes</button>
+      <button data-go="maps">Maps</button>
     </div>
     <button id="keys" aria-haspopup="dialog" aria-label="Controls"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg><span>Controls</span></button>
     <button class="garageStart primary" data-go="modes">Start game <svg><use href="#arrow"/></svg></button>
   </header>
   <main>
     <div class="homeHero">
-      <div class="eyebrow"><i></i>Featured track</div>
-      <h2>Alpine<br><em>Circuit</em></h2>
-      <div class="facts"><span><b>6</b> km</span><span><b>10</b> turns</span><span><b>1</b> km tunnel</span></div>
+      <h2 aria-live="polite" aria-atomic="true"><span id="homeMaker"></span> <em id="homeModel"></em></h2>
       <div class="heroActions">
         <button data-go="modes" class="primary">Start game <svg><use href="#arrow"/></svg></button>
         <button data-go="garage" class="secondary"><svg><use href="#workshop"/></svg>Garage</button>
@@ -38,7 +37,7 @@
     </div>
     <div class="homeCar">
       <button id="homePrev" aria-label="Previous car"><svg><use href="#arrow"/></svg></button>
-      <button data-go="garage" aria-label="Open selected car in garage"><small>Selected car</small><strong data-car></strong></button>
+      <button data-go="garage" aria-label="Open selected car in garage"><small>Selected car</small><strong id="homeCount"></strong></button>
       <button id="homeNext" aria-label="Next car"><svg><use href="#arrow"/></svg></button>
     </div>
     <div id="studio">
@@ -145,13 +144,22 @@
     </div>
   </section>
   <section class="menuPage" id="maps" hidden>
-    <button class="back" id="mapBack"><svg><use href="#arrow"/></svg><span id="mapReturn"></span></button>
     <div class="pageTitle">
+      <button class="back" id="mapBack"><svg><use href="#arrow"/></svg><span id="mapReturn"></span></button>
       <h2>Choose <em>map</em></h2>
-      <div class="mapEvent"><span class="eyebrow"><i></i><span id="mapMode"></span></span><span id="mapSetup"></span></div>
+      <div id="mapSwitch" role="group" aria-label="Race mode">
+        <button id="mapRace"><svg><use href="#flag"/></svg>Quick Play</button>
+        <button id="mapTrial"><svg><use href="#watch"/></svg>Time Trial</button>
+      </div>
+      <div class="mapEvent" id="mapEvent"><span class="eyebrow"><i></i><span id="mapMode"></span></span><span id="mapSetup"></span></div>
     </div>
     <div class="mapLayout">
       <div class="mapPoster" id="mapPoster">
+        <div id="posterScene" aria-hidden="true"></div>
+        <svg id="mapOutline" viewBox="0 0 132 214" aria-hidden="true">
+          <path id="outlineRoad" pathLength="1"/>
+          <circle id="outlineStart" r="6"/>
+        </svg>
         <div class="mapCopy" aria-live="polite" aria-atomic="true">
           <div class="eyebrow"><i></i><span id="mapRegion"></span></div>
           <h3 id="mapName"></h3>
@@ -216,7 +224,7 @@
           <svg viewBox="0 0 32 32" aria-hidden="true"><path id="turnIcon"/></svg>
           <div><span id="turnLabel"></span><strong id="turnDistance"></strong></div>
         </div>
-        <div class="mapWindow" id="mapWindow">
+        <div class="mapWindow overview" id="mapWindow">
           <svg class="gpsMap" viewBox="0 0 168 176" aria-hidden="true">
             <defs>
               <path id="gpsRoad" fill="none"/>
@@ -257,7 +265,7 @@
           </svg>
         </div>
         <button id="changeMap" title="Switch between GPS and circuit (V)" aria-label="Switch between GPS and circuit">
-          <kbd>V</kbd><span id="mapModeLabel">GPS</span><b id="mapPercent">0%</b>
+          <kbd>V</kbd><span id="mapModeLabel">Circuit</span><b id="mapPercent">0%</b>
         </button>
       </div>
     </div>

@@ -16,6 +16,9 @@ function node(){
 test('the offline menu navigates all pages and keeps previews separate from playable modes',()=>{
   const source=readFileSync('Velocity X Garage.html','utf8')
   const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
+  assert.ok(source.includes(readFileSync('src/home-driver.webp','base64')), 'Home driver must be embedded for offline play')
+  assert.doesNotMatch(html,/Featured track/)
+  assert.match(html,/id="homeModel"/)
   const shortcuts=html.slice(html.indexOf('<div class="bindings"'),html.lastIndexOf('</section>'))
   assert.match(shortcuts,/<kbd>N<\/kbd> Nitro/)
   assert.match(shortcuts,/<kbd>V<\/kbd> Map/)
@@ -40,8 +43,9 @@ test('the offline menu navigates all pages and keeps previews separate from play
     assert.ok(css.includes(readFileSync(path,'base64')),map+' must be embedded in the offline menu')
   }
   assert.deepEqual(events.map(b=>b.dataset.play),['race','trial','race','trial'])
-  const tabs=targets.slice(1,4)
-  const labels=[node(),node()]
+  const tabs=targets.slice(1,5)
+  const labels=Array.from(html.matchAll(/\bdata-car\b/g),()=>node())
+  assert.ok(labels.length>0)
   const body={dataset:{page:'home'},classList:{contains:()=>false}}
   const query={'[data-go]':targets,'.tabs button':tabs,'[data-play]':events,'[data-car]':labels,'.mapGrid button':maps}
   globalThis.document={body,createElement:node,getElementById:id=>fields.get(id),querySelectorAll:s=>query[s],querySelector:node}
@@ -55,8 +59,32 @@ test('the offline menu navigates all pages and keeps previews separate from play
   const go=page=>targets.find(b=>b.dataset.go===page).onclick()
   menu.ready(false)
   assert.ok(events.every(b=>b.disabled))
+  go('maps')
+  assert.equal(menu.page,'maps')
+  assert.equal(tabs[3].attributes['aria-current'],'page')
+  assert.ok(start.disabled)
+  esc()
   menu.ready(true)
   assert.ok(events.every(b=>!b.disabled))
+  assert.equal(fields.has('homeMaps'),false)
+  for(const [index,button] of maps.entries()){
+    go('maps')
+    button.onclick()
+    assert.equal(fields.get('mapPoster').dataset.map,button.dataset.map)
+    assert.equal(fields.get('mapSwitch').hidden,false)
+    assert.equal(fields.get('mapRace').attributes['aria-pressed'],'true')
+    assert.equal('hidden' in fields.get('mapOutline').attributes,index>=6)
+    if(index<6)assert.match(fields.get('outlineRoad').attributes.d,/^M.+Z/)
+    fields.get('mapTrial').onclick()
+    assert.equal(fields.get('mapTrial').attributes['aria-pressed'],'true')
+    assert.equal(fields.get('startLabel').textContent,'Start time trial')
+    const before=launches.length
+    start.onclick()
+    if(index<6)assert.deepEqual(launches.at(-1),[false,button.dataset.map])
+    else assert.equal(launches.length,before)
+    esc()
+    assert.equal(menu.page,'home')
+  }
   for(const button of events.slice(0,2)){
     button.onclick()
     assert.equal(menu.page,'maps')
@@ -129,6 +157,7 @@ test('the offline menu navigates all pages and keeps previews separate from play
     }
     fields.get('browseMaps').onclick()
     assert.equal(menu.page,'maps')
+    assert.equal(fields.get('mapSwitch').hidden,true)
     assert.equal(fields.get('mapSetup').textContent,choices[3].textContent)
     const before=launches.length
     const visible=maps.filter(b=>!b.hidden)

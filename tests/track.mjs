@@ -220,9 +220,12 @@ test('nine distinct camera positions can be selected mid-drive and rear view is 
   garage.remove(car)
 })
 
-test('GPS follows the first bend, hides spent nitro, switches maps and resets on retry',()=>{
+test('the full circuit opens first and GPS follows turns and resets nitro on retry',()=>{
   const car=new T.Group()
   drive.start(0,{car,height:1.25})
+  assert.equal(label('mapModeLabel'),'Circuit')
+  key('KeyV')
+  assert.equal(label('mapModeLabel'),'GPS')
   const bolt=fields.get('gpsNitro').children[0]
   assert.equal(bolt.style.display,'')
   assert.equal(label('turnLabel'),'Right')

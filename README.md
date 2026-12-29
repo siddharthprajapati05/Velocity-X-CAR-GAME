@@ -6,6 +6,8 @@ Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve
 
 **Home** shows your current car. Use the arrows to change it, **Garage** to customise it, or **Start game** to choose a mode. **Quick Play** and **Time Trial** both open **Choose map**, including from the home shortcuts. Press **Esc** to step back or open **Controls** for the key guide.
 
+Open **Maps** in the top navigation to preview all ten locations. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
+
 Select **Career** from Home or Game modes to start a six-event season. For a solo score challenge, choose **Game modes → Drift Rush**. All twelve cars remain available outside Career.
 
 **Multiplayer** and **Speed Trap** are menu previews. Choose a lobby size or checkpoint count, then select **Choose map**. Choices last until you reload. Online matchmaking and gameplay for these two modes are unavailable.
@@ -100,7 +102,7 @@ Drive an 8 km lap through a fictional Manhattan at sunset. Leave Times Square, h
 
 Use **A** or **←** to line up on the left for the elevated Skyway. Stay on the right with **D** or **→** for the shorter Lower Rd. Straighten before the split. The game follows the bridge crossover while you steer within the carriageway. Take the striped ramp at speed to jump on each bridge. Both routes count toward the same 8,000 m timing line.
 
-Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on all four maps.
+Taxis, sedans and SUVs share the middle lanes in all playable modes. Watch for lane changes and steer around slower cars. Hitting traffic knocks the cars apart while you keep most of your speed and any active boost. The right curb lane still carries ambient traffic. Race opponents and traffic use both decks. The HUD shows distances to forks, ramps and merges. Blue dashes on the map mark the bridges and tunnels. Session bests are separate for each map, car and mode. The controls below work on all six maps.
 
 [New York route](src/nyc/route.ts) · [Scenery](src/nyc/city.ts) · [Texture sources and prompts](src/nyc/ASSETS.md)
 
@@ -143,7 +145,7 @@ The headlights start on and brighten inside the tunnel. Brake lights respond to 
 
 Switch cameras while driving with **C**, **Shift + C** or the number keys. You can also click the camera name at the bottom of the screen. **6** sits close behind the car, **7** looks over the roof, **8** rides beside the left front wheel and **9** looks down on the pack. Release **B** to return to your selected view.
 
-The top-right GPS rotates with your direction of travel. The arrow and distance above it show the next turn, then the finish on the final straight. Coloured lightning bolts mark available nitro and disappear when any racer collects them. Press **V** or click the map footer for the full circuit. Blue dashes mark tunnels and New York bridge sections.
+The top-right map shows the full circuit when you start an event. Press **V** or click the map footer to switch to close-up GPS, which rotates with your direction of travel. The arrow and distance above it show the next turn, then the finish on the final straight. Coloured lightning bolts mark available nitro and disappear when any racer collects them. Blue dashes mark tunnels and New York bridge sections.
 
 Both maps show your car in yellow, opponents in red, a chequered finish line and the percentage of the lap completed. When a rival comes within 90 m, a separate radar shows nearby opponents and its current radius in metres.
 

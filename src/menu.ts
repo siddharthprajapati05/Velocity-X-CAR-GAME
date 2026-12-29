@@ -1,4 +1,5 @@
 import { names,type Track } from './tracks.ts'
+import { circuitOutline } from './minimap.ts'
 import { createCareer } from './career.ts'
 import { stages, numberText, type Challenge } from './progress.ts'
 
@@ -44,6 +45,8 @@ export function createMenu(){
   const dialog=el('controls') as HTMLDialogElement
   const maps=buttons('.mapGrid button')
   const poster=el('mapPoster')
+  const outline=el('mapOutline')
+  const motion=window.matchMedia?.('(prefers-reduced-motion: no-preference)')
   const start=el('startEvent') as HTMLButtonElement
   let mode:EventMode='race'
   let mapParent:Page='modes'
@@ -66,21 +69,46 @@ export function createMenu(){
   function selectMap(button:HTMLButtonElement){
     if(busy || button.hidden)return
     for(const item of maps)item.setAttribute('aria-pressed',String(item===button))
-    poster.dataset.map=button.dataset.map
+    const track=button.dataset.map!
+    const changed=track!==poster.dataset.map
+    poster.dataset.map=track
     el('mapRegion').textContent=button.dataset.region!
     el('mapName').textContent=button.textContent
     el('mapDetail').textContent=button.dataset.detail!
+    if(button.dataset.preview)outline.setAttribute('hidden','')
+    else if(changed){
+      const {road,finish}=circuitOutline(track as Track)
+      outline.removeAttribute('hidden')
+      el('outlineRoad').setAttribute('d',road)
+      el('outlineStart').setAttribute('cx',String(finish.x))
+      el('outlineStart').setAttribute('cy',String(finish.y))
+    }
+    if(changed && motion?.matches){
+      el('posterScene').animate([{transform:'scale(1.06)',opacity:.6},{transform:'none',opacity:1}],{duration:450,easing:'ease-out'})
+      if(!button.dataset.preview)el('outlineRoad').animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:650,easing:'ease-out'})
+    }
     updateStart()
   }
-  function openMaps(id:EventMode){
-    if(busy || dialog.open || page==='career' || page==='maps' || document.body.classList.contains('driving'))return
+  function setMode(id:EventMode){
+    if(busy)return
     mode=id
-    mapParent=page
-    el('mapReturn').textContent=page==='home'?'Home':page==='garage'?'Garage':page==='modes'?'Game modes':previews[page].name
-    const playable=id==='race'||id==='trial'
-    el('mapMode').textContent=playable?(id==='race'?'Quick Play':'Time Trial'):previews[id].name
-    el('mapSetup').textContent=playable?(id==='race'?'5 opponents':'Solo lap'):el('summaryTitle').textContent
+    const standard=id==='race'||id==='trial'
+    el('mapSwitch').hidden=!standard
+    el('mapEvent').hidden=standard
+    el('mapRace').setAttribute('aria-pressed',String(id==='race'))
+    el('mapTrial').setAttribute('aria-pressed',String(id==='trial'))
+    el('mapMode').textContent=standard?(id==='race'?'Quick Play':'Time Trial'):previews[id].name
+    el('mapSetup').textContent=standard?(id==='race'?'5 opponents':'Solo lap'):el('summaryTitle').textContent
     el('startLabel').textContent=id==='race'?'Start race':id==='drift'?'Start Drift Rush':id==='elimination'?'Start Elimination':'Start time trial'
+    updateStart()
+  }
+  el('mapRace').onclick=()=>setMode('race')
+  el('mapTrial').onclick=()=>setMode('trial')
+  function openMaps(id:EventMode){
+    if(busy || dialog.open || page==='maps' || document.body.classList.contains('driving'))return
+    mapParent=page
+    el('mapReturn').textContent=page==='home'?'Home':page==='garage'?'Garage':page==='modes'?'Game modes':page==='career'?'Career':previews[page].name
+    setMode(id)
     selectMap(maps[0])
     show('maps')
   }
@@ -88,7 +116,7 @@ export function createMenu(){
     if(!Object.hasOwn(names,item.dataset.map!)){
       item.dataset.preview='true'
       item.setAttribute('aria-label',item.textContent+' (map preview only)')
-    }
+    }else item.dataset.distance=item.dataset.detail!.split(' · ')[0]
     item.onclick=()=>selectMap(item)
   }
   for(const button of buttons('[data-play]'))button.onclick=()=>openMaps(button.dataset.play as EventMode)
@@ -147,7 +175,7 @@ export function createMenu(){
     el('maps').hidden=next!=='maps'
     el('preview').hidden=!preview
     for(const tab of buttons('.tabs button')){
-      if(tab.dataset.go===(preview||next==='maps'||next==='career'?'modes':next))tab.setAttribute('aria-current','page')
+      if(tab.dataset.go===(preview||next==='career'?'modes':next))tab.setAttribute('aria-current','page')
       else tab.removeAttribute('aria-current')
     }
     window.scrollTo(0,0)
@@ -156,7 +184,7 @@ export function createMenu(){
     heading.focus({preventScroll:true})
     menu.onChange()
   }
-  for(const button of buttons('[data-go]'))button.onclick=()=>show(button.dataset.go as Page)
+  for(const button of buttons('[data-go]'))button.onclick=()=>button.dataset.go==='maps'?openMaps('race'):show(button.dataset.go as Page)
   el('keys').onclick=()=>{if(!busy)dialog.showModal()}
   dialog.onclick=event=>{if(event.target===dialog)dialog.close()}
   window.addEventListener('keydown',event=>{

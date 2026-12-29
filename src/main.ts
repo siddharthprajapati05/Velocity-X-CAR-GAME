@@ -6,6 +6,7 @@ import { loadDesert } from './desert/load'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
 import { createMenu } from './menu'
+import { createHomeDriver } from './home-driver'
 import { createTestDrive, type ReturnPage } from './test-drive'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -70,6 +71,7 @@ function garage() {
   let active: Awaited<ReturnType<typeof loadCar>> | undefined
   let loading = false
   let dirty = true
+  const driver=createHomeDriver(scene,()=>{dirty=true})
   let showroomLamps:ReturnType<typeof vehicleLights> | undefined
   let lightsOn=true
   function switchLights(enabled:boolean){
@@ -225,6 +227,7 @@ function garage() {
         active = model
         menu.ready(!openingTrial)
         scene.add(model.car)
+        driver.seat(model.car)
         showroomLamps=vehicleLights(scene,cars[requested].id)
         switchLights(lightsOn)
         ground.visible = shade.visible = true
@@ -258,11 +261,14 @@ function garage() {
     menu.setCar(name)
     title.textContent=model.join(' ')
     el('meta').textContent=maker
+    el('homeMaker').textContent=maker
+    el('homeModel').textContent=title.textContent
     el('edition').hidden=!role
     el('edition').textContent=role
     setPaint(savedPaint(id),false)
     fitTitle()
     el('count').textContent = `${String(current+1).padStart(2,'0')} / ${cars.length}`
+    el('homeCount').textContent=el('count').textContent
     const link = el('credit') as HTMLAnchorElement
     link.textContent = artist
     link.href = credit
@@ -342,7 +348,10 @@ function garage() {
     }
     if (!menu.inStudio)return
     if (controls.autoRotate) controls.update(delta)
-    if (dirty) renderer.render(scene,camera)
+    if (dirty) {
+      driver.update(menu.page==='home' && !!active,camera,controls.target)
+      renderer.render(scene,camera)
+    }
     dirty = false
   })
 }
