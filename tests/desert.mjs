@@ -78,9 +78,9 @@ test('all route pairs are drivable, including ramp flight, landings and a six-ca
   }
 })
 
-test('all 44 canisters work, with five in the tunnel and four on each branch',()=>{
-  assert.equal(desertPickups.length,44)
-  assert.equal(desertPickups.filter(p=>p.metres>tunnelStart && p.metres<tunnelEnd).length,5)
+test('all 95 canisters work, with 13 in the tunnel and six on each branch',()=>{
+  assert.equal(desertPickups.length,95)
+  assert.equal(desertPickups.filter(p=>p.metres>tunnelStart && p.metres<tunnelEnd).length,13)
   const taken=new Set()
   for(const [i,p] of desertPickups.entries()){
     const run=newRun(id)
@@ -89,7 +89,7 @@ test('all 44 canisters work, with five in the tunnel and four on each branch',()
     assert.ok(run.nitroTicks>0)
   }
   for(const a of splits)for(const sign of [1,-1])
-    assert.equal(desertPickups.filter(p=>split(p.metres)===a && Math.sign(p.lane)===sign).length,4)
+    assert.equal(desertPickups.filter(p=>split(p.metres)===a && Math.sign(p.lane)===sign).length,6)
   const store=new Map()
   const db={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)}
   createProgress(db).record(id,'desert',45000)

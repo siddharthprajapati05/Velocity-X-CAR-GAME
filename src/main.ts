@@ -7,12 +7,13 @@ import { loadHarbor } from './harbor/load'
 import { loadDesert } from './desert/load'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
+import { carSpecs } from './car-specs'
 import { createMenu } from './menu'
 import { createHomeDriver } from './home-driver'
 import { createTestDrive, type ReturnPage } from './test-drive'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { loadCar, release, source } from './models'
+import { loadCar, release } from './models'
 import { loadNewYork } from './nyc/load'
 import { loadTrialCourse } from './trial-course'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -91,6 +92,15 @@ function garage() {
   el('lights').onclick=()=>switchLights(!lightsOn)
 
   const paintPanel=el('paint') as HTMLFieldSetElement
+  function showSpecs(visible:boolean){
+    el('showSpecs').setAttribute('aria-pressed',String(visible))
+    el('showPaint').setAttribute('aria-pressed',String(!visible))
+    el('specs').inert=!visible
+    paintPanel.inert=visible
+  }
+  el('showSpecs').onclick=()=>showSpecs(true)
+  el('showPaint').onclick=()=>showSpecs(false)
+
   const swatches=el('swatches')
   const colorPicker=el('custom') as HTMLInputElement
   const shadePicker=el('paintShade') as HTMLInputElement
@@ -282,7 +292,7 @@ function garage() {
     active = undefined
     menu.ready(false)
     current = next
-    const {id,name,role,artist,source:credit,license} = cars[current]
+    const {id,name,role} = cars[current]
     const [maker,...model]=name.split(' ')
     menu.setCar(name)
     title.textContent=model.join(' ')
@@ -291,17 +301,18 @@ function garage() {
     el('homeModel').textContent=title.textContent
     el('edition').hidden=!role
     el('edition').textContent=role
+    const specs=carSpecs(id)
+    el('specSpeed').textContent=String(Math.round(specs.topSpeed))
+    el('specSprint').textContent=specs.sprint.toFixed(2)
+    el('specNitro').textContent=`${specs.nitroSpeed} km/h · ${specs.nitroSeconds} s`
+    el('specBraking').textContent=specs.stoppingDistance.toFixed(1)+' m'
+    el('specGrip').textContent=specs.grip.toFixed(2)+' g'
+    el('specEngine').textContent=specs.cylinders+' cylinders'
+    el('specGears').textContent=specs.gears+'-speed auto'
     setPaint(savedPaint(id),false)
     fitTitle()
     el('count').textContent = `${String(current+1).padStart(2,'0')} / ${cars.length}`
     el('homeCount').textContent=el('count').textContent
-    const link = el('credit') as HTMLAnchorElement
-    link.textContent = artist
-    link.href = credit
-    el('license').textContent = license
-    const a = el('download') as HTMLAnchorElement
-    a.download = id+'.glb'
-    a.href = source(id)
     Array.from(nav.children).forEach((button,i)=>button.setAttribute('aria-current',String(i===current)))
     const selected = nav.children[current] as HTMLElement
     nav.scrollTo({left:selected.offsetLeft-(nav.clientWidth-selected.clientWidth)/2,behavior:'smooth'})

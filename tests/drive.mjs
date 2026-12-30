@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { carSpecs } from '../src/car-specs.ts'
+import { transmission } from '../src/engine.ts'
 import assert from 'node:assert/strict'
 import { activateNitro, contact, frontWheelAngle, newRun, STEP } from '../src/driving.ts'
 import { advanceTrial, alpine, assistedSpeed, FIRST_BEND, circuitPoint, newTrialRun, projectOntoTrial, TRIAL_LENGTH } from '../src/trial-route.ts'
@@ -8,6 +10,29 @@ import cars from '../src/cars.json' with {type:'json'}
 const coast={throttle:false,brake:false,handbrake:false,steer:0}
 const gas={...coast,throttle:true}
 const brake={...coast,brake:true}
+
+test('garage specs match each car on the starting straight and first bend',()=>{
+  for(const {id} of cars){
+    const specs=carSpecs(id)
+    const run=newRun(id),lap=newTrialRun(0)
+    while(run.speed<100/3.6 && run.elapsed<10)advanceTrial(run,lap,gas)
+    assert.ok(Math.abs(run.elapsed-specs.sprint)<1e-8,id)
+    assert.ok(specs.sprint>0 && specs.sprint<10,id)
+
+    run.speed=100/3.6
+    const start=lap.progress
+    while(run.speed>0 && run.elapsed<20)advanceTrial(run,lap,brake)
+    assert.ok(Math.abs(lap.progress-start-specs.stoppingDistance)<1e-6,id)
+    const bendSpeed=assistedSpeed(FIRST_BEND.start+1,run)
+    assert.ok(Math.abs(bendSpeed**2/FIRST_BEND.radius-specs.grip*9.80665)<1e-6,id)
+    assert.ok(specs.cylinders>=6 && specs.cylinders<=16,id)
+    assert.equal(specs.gears,transmission(specs.nitroSpeed/3.6,1,true).gear)
+    assert.equal(specs.nitroSpeed,assistedSpeed(0,run,true)*3.6)
+    assert.equal(specs.nitroSeconds,6)
+    assert.ok(specs.topSpeed>200 && specs.topSpeed<specs.nitroSpeed,id)
+  }
+  assert.ok(carSpecs('bugatti-chiron').topSpeed>carSpecs('toyota-supra').topSpeed)
+})
 
 test('Porsche and BMW bumpers touch at 5.06 metres',()=>{
   const porsche=newRun('porsche-911-gt3-rs'),bmw=newRun('bmw-m3')

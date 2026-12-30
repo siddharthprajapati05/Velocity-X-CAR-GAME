@@ -1,6 +1,6 @@
 # Velocity X Garage
 
-Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. Only the author and license links need an internet connection.
+Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. The game includes [model credits and licenses](public/models/cars/SOURCES.md) in its offline notices.
 
 ## Main menu
 
@@ -53,11 +53,11 @@ Select **Neon Harbor**, **Alpine Circuit**, **New York**, **Desert Mirage**, **C
 
 ## Japan
 
-Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick Play → Japan → Start race** for five opponents. This fictional 12 km loop through the Fuji Five Lakes region has 16 turns and 60 nitro pickups. Leave the lakeshore under pink cherry blossoms, climb through cedar woods to a 68 m ridge, then cross the red bridge and follow the shop-lined road back toward Mount Fuji. Red bands on the asphalt mark the approaches to bends. [Scenery and texture sources](src/japan/ASSETS.md)
+Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick Play → Japan → Start race** for five opponents. This fictional 12 km loop through the Fuji Five Lakes region has 16 turns and 154 nitro pickups. Leave the lakeshore under pink cherry blossoms, climb through cedar woods to a 68 m ridge, then cross the red bridge and follow the shop-lined road back toward Mount Fuji. Red bands on the asphalt mark the approaches to bends. [Scenery and texture sources](src/japan/ASSETS.md)
 
 ## Neon Harbor
 
-Choose **Quick Play → Neon Harbor → Start race** to race along the beach in daylight. The 3.2 km loop has eight turns, 15 nitro pickups and a cable-stayed bridge over the ocean. Follow the white road markings past the Ferris wheel and the container cranes. Shallow puddles dot the asphalt without affecting grip. Look for families under striped umbrellas among the palms and evergreens. The harbour has 29 vessels, including motor yachts by the starting straight and a 269 m cruise ship off the long bridge. Five crane yards hold stacks of corrugated freight containers.
+Choose **Quick Play → Neon Harbor → Start race** to race along the beach in daylight. The 3.2 km loop has eight turns, 37 nitro pickups and a cable-stayed bridge over the ocean. Follow the white road markings past the Ferris wheel and the container cranes. Shallow puddles dot the asphalt without affecting grip. Look for families under striped umbrellas among the palms and evergreens. The harbour has 29 vessels, including motor yachts by the starting straight and a 269 m cruise ship off the long bridge. Five crane yards hold stacks of corrugated freight containers.
 
 ## Caldera Run
 
@@ -82,15 +82,17 @@ Choose your line before each fork. Hold **A** or **←** to move left, or **D** 
 | 250 m | Canyon bridge | Winding gorge under the bridge | 1,250 m |
 | 3,550 m | Mountain ridge | Village and palm oasis | 4,550 m |
 
-The sandstone tunnel runs from 1,730 m to 2,730 m. Five of the map’s 44 nitro canisters are inside. Each branch has four, so a single route passes 36 in total. Tap **N** after collecting charge to boost. In Quick Play the other five drivers compete for the same pickups. Carry speed over the striped ramps at 5,730 m and 6,250 m to jump.
+The sandstone tunnel runs from 1,730 m to 2,730 m. There are 13 nitro canisters inside the tunnel and six on each branch, with 95 across the map. Tap **N** after collecting charge to boost. In Quick Play the other five drivers compete for the same pickups. Carry speed over the striped ramps at 5,730 m and 6,250 m to jump.
 
 [Route geometry](src/desert/route.ts) · [Scene](src/desert/scene.ts) · [Generated artwork and prompts](src/desert/ASSETS.md)
 
 ## Garage
 
-Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**. **Original GLB** downloads the unmodified model.
+Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**.
 
-Choose one of eight body colors or use the multicolor **+** to open your system color picker. Each paint blends darker and lighter shades along the bodywork. Move **Shade** left to deepen the color or right to lighten it. The center gives the base shade. Choosing a new color centers the slider. Switch between **Gloss**, **Satin** and **Matte** to change the reflections while keeping your shade. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
+**In-game specs** shows straight-line top speed without nitro, the 0–100 km/h time and the braking distance from 100 km/h. Cornering grip is the lateral acceleration used by the turn assist. The panel also shows the engine cylinder count, automatic gearbox, nitro speed limit and full-tank duration. These values describe the game’s driving and sound models.
+
+Select **Paint** to customise the car. Choose one of eight body colors or use the multicolor **+** to open your system color picker. Each paint blends darker and lighter shades along the bodywork. Move **Shade** left to deepen the color or right to lighten it. The center gives the base shade. Choosing a new color centers the slider. Switch between **Gloss**, **Satin** and **Matte** to change the reflections while keeping your shade. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
 
 Each car has its own saved paint in browser storage. If storage is blocked, the selection lasts for the current session. Collection thumbnails remain monochrome. [Showroom background and generation prompt](src/SHOWROOM.md)
 
@@ -120,7 +122,7 @@ Corner assistance uses the bend radius, car handling and available braking dista
 
 - **Time Trial** or **T** opens the map picker for a solo timed lap.
 - **Quick Play** or **Enter** from the garage or mode selector opens the map picker for a race against five opponents. After starting the race, hold **W** or **↑** through the three-second countdown. The clock starts at GO and your position locks when you cross the finish line.
-- In Quick Play, Elimination and Career races, the five drivers aim for 272–300 km/h on clear straights and brake for bends. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers accelerate harder when chasing and save charge when comfortably ahead.
+- In Quick Play, Elimination and Career races, the five drivers normally aim for 272–300 km/h on clear straights. When more than 55 m behind you, they accelerate harder and can boost through bends at up to 350 km/h. They check gaps ahead and behind before changing lanes to pass, collect nitro or line up for a turn. Drivers save charge when comfortably ahead.
 - Press **Esc** or click **Pause** to freeze the race. Choose **Resume**, **Restart**, **Return to Garage** or **Return to Home**. Career, Drift Rush and Elimination also offer a return to the event menu. Use the mouse or press **↑ / ↓** and **Enter** to select an option.
 - While paused, press **R** to restart, **G** for the garage or **Home** to return home. These shortcuts are disabled while driving. Best times are tracked separately by car and mode until the page reloads.
 
@@ -155,7 +157,7 @@ Both maps show your car in yellow, opponents in red, a chequered finish line and
 
 ### Nitro
 
-Drive through floating lightning canisters in a time trial or race. The first yellow pickup is 50 m down the centre of the start straight. The lower-left gauge starts empty and shows the charge you have collected. Tap **N** once to boost. The car accelerates automatically until the gauge runs out. Brake or use the handbrake to stop boosting and save the remaining charge.
+Drive through floating lightning canisters in a time trial or race. The first yellow pickup is in the centre of the start straight at 50 m (65 m in Japan). Look for rows of canisters in the side lanes when a rival takes the centre one. The lower-left gauge starts empty and shows the charge you have collected. Tap **N** once to boost. The car accelerates automatically until the gauge runs out. Brake or use the handbrake to stop boosting and save the remaining charge.
 
 | Pickup | Added charge | Boost time |
 | --- | ---: | ---: |
@@ -165,7 +167,7 @@ Drive through floating lightning canisters in a time trial or race. The first ye
 
 Blue exhaust flames follow the tailpipe positions on each car. Their length and brightness change with speed and boost, and wet patches reflect the flames.
 
-A full gauge gives **6 seconds**. Pickups can extend an active boost up to the 100% limit. Each canister can be collected once per run. In races, the first car to reach a canister with room in its tank takes it. Rivals start empty, use their collected charge on open straights and show blue exhaust flames while boosting. Restarting restores the pickups. Your nitro keeps accelerating through turns up to **350 km/h**. Steering assist stays on, and automatic corner braking resumes when the boost ends.
+A full gauge gives **6 seconds**. Pickups can extend an active boost up to the 100% limit. Solo pickups are single-use. In races, the first car with room in its tank takes the canister. It reappears once after 1.5 seconds if the car has moved clear. Rivals start empty and show blue exhaust flames while boosting. Restarting restores the pickups. Your nitro keeps accelerating through turns up to **350 km/h**. Steering assist stays on, and automatic corner braking resumes when the boost ends.
 
 ### Drifting
 

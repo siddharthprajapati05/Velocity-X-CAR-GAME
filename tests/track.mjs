@@ -708,8 +708,9 @@ test('every canister matches its road position, colour, charge and boost duratio
     const [percent,seconds]=rates[p.kind]
     run.started=true
     run.yaw=Math.atan2(p.tangentX,p.tangentZ)
-    run.x=p.x+3*p.tangentZ
-    run.distance=p.z-3*p.tangentX
+    // Halfway between adjacent lanes misses both canisters.
+    run.x=p.x+2.2*p.tangentZ
+    run.distance=p.z-2.2*p.tangentX
     assert.equal(collectNitro(run,p.metres,taken),undefined)
     run.x=p.x
     run.distance=p.z

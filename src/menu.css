@@ -147,7 +147,6 @@ dialog dd{text-align:right;font-weight:760}
  #options{gap:8px}
 }
 #lights{width:36px;padding:0}
-@media(max-width:1050px){body[data-page=garage] #download{font-size:0;gap:0;width:32px}}
 @media(max-width:420px){.tools button{padding:0 8px}}
 
 /* Track artwork shared by Maps and Career */

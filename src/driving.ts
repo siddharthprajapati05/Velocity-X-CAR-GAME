@@ -1,3 +1,4 @@
+import type { Crash, Impact } from './impact.ts'
 // Distances are metres, speed is signed m/s, angles are radians.
 // The circuit uses +Z as the starting direction.
 export const HALF_CAR = 2.2
@@ -7,6 +8,7 @@ export function lengthScale(id?:string) {
   return 1
 }
 export const STEP = 1 / 120
+export const MAX_KMH = 350
 // Integer physics ticks keep charge and burn time exact across frame rates.
 export const NITRO_TICKS = Math.round(6 / STEP)
 
@@ -37,6 +39,8 @@ export interface Input {
 export function newRun(id:string) {
   const [power, braking, handling] = profiles[id]
   return {
+    crash:undefined as Crash|undefined, impact:undefined as Impact|undefined,
+    protection:0, knockdownLock:0, rival:false,
     power, braking, handling, halfLength:HALF_CAR*lengthScale(id),
     speed:0, slide:0, x:0, distance:0, acceleration:0, wheelTravel:0,
     steer:0, yaw:0, yawRate:0, heading:0, roll:0,
@@ -47,6 +51,11 @@ export function newRun(id:string) {
 }
 
 export type Run = ReturnType<typeof newRun>
+
+// Lateral acceleration used by the automatic corner speed limit, in m/s².
+export function corneringGrip(run:Run) {
+  return 15.6*run.handling
+}
 
 export function frontWheelAngle(run:Run) {
   const steer=run.steer * 0.48 / Math.hypot(1, run.speed / 14.5)
@@ -77,7 +86,7 @@ function slow(speed:number, amount:number) {
 }
 
 export function activateNitro(run:Run) {
-  if(run.started && !run.result && run.speed>=0 && run.nitroTicks>0) run.boosting=true
+  if(!run.crash && run.started && !run.result && run.speed>=0 && run.nitroTicks>0) run.boosting=true
 }
 
 export function updateSpeed(run:Run, input:Input, drifting:boolean) {

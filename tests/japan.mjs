@@ -28,7 +28,8 @@ test('Japan circuit closes at 12 km and the road edges project onto all 16 bends
 })
 
 test('Japan nitro pickups cover the full lap and Drift Rush records persist separately',()=>{
-  assert.equal(japanPickups.length,60)
+  assert.equal(japanPickups.length,154)
+  assert.equal(new Set(japanPickups.map(p=>p.metres)).size,60)
   const taken=new Set()
   for(const [i,p] of japanPickups.entries()){
     const run=newRun('bmw-m3')

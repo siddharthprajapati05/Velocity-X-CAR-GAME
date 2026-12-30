@@ -1,6 +1,6 @@
 import type { Input } from './driving.ts'
 
-const cylinders:Record<string,number>={
+export const cylinders:Record<string,number>={
   'lamborghini-aventador':12, 'bugatti-chiron':16, 'mclaren-p1':8,
   'ferrari-laferrari':12, 'porsche-911-gt3-rs':6, 'nissan-gt-r-r35':6,
   'bmw-m3':6, 'koenigsegg-jesko':8, 'toyota-supra':6, 'ford-mustang':8,
@@ -56,6 +56,7 @@ function intake(samples:Float32Array,id:string){
 }
 
 const shiftAt=[67,107,149,190,230,265,330]
+export const forwardGears=shiftAt.length
 export function transmission(speed:number,prev:number,throttle:boolean) {
   const kmh=Math.abs(speed)*3.6
   let gear=Math.max(1,prev)

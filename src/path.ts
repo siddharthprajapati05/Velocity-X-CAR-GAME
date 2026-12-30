@@ -1,4 +1,4 @@
-import { driftIntensity, type Run } from './driving.ts'
+import { MAX_KMH, corneringGrip, driftIntensity, type Run } from './driving.ts'
 
 type Section={
   start:number, size:number, radius:number, turn:number,
@@ -84,10 +84,10 @@ export function createPath(corners:number[][],radii:number[]) {
   // Arcade grip determines lateral acceleration (v²/r). Work backwards from
   // each corner using v² = vCorner² + 2ad to brake only as far as needed.
   function assistedSpeed(progress:number,run:Run,boosting=run.boosting) {
-    const topSpeed=350/3.6
+    const topSpeed=MAX_KMH/3.6
     if(boosting)return topSpeed
     const position=lapMeters(progress)
-    const grip=15.6*run.handling
+    const grip=corneringGrip(run)
     const braking=run.braking*0.72
     let targetSquared=topSpeed**2
     for (const bend of bends) {

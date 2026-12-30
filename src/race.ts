@@ -39,7 +39,9 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
   const bottles=playerLap.path===japan?japanPickups:playerLap.path===caldera?calderaPickups:playerLap.path===harbor?harborPickups:playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
   const ticks=interval?Math.round(interval/STEP):0
   const elimination=ticks?{ticks,remaining:ticks,lastOut:'',elapsed:0}:undefined
-  return {player,rivals,field,elimination,bottles,taken:new Set<number>(),countdown:Math.round(3/STEP),waiting:true,place:field.length}
+  const refills=new Map<number,{ticks:number,lap:typeof playerLap}>()
+  return {player,rivals,field,elimination,bottles,taken:new Set<number>(),refills,restocked:new Set<number>(),
+    countdown:Math.round(3/STEP),waiting:true,place:field.length}
 }
 
 export type Race = ReturnType<typeof newRace>
@@ -116,8 +118,11 @@ function chooseLane(rival:Rival,race:Race,ahead:Entrant|undefined){
     for(let i=0;i<race.bottles.length;i++){
       const p=race.bottles[i],distance=p.metres-m
       if(distance<0 || distance>nearest || race.taken.has(i))continue
+      // For a row of bottles, favour the closest lane.
+      const next=1+Math.sign(p.lane)
+      if(goal>=0 && distance===nearest && Math.abs(next-lane)>=Math.abs(goal-lane))continue
       nearest=distance
-      goal=1+Math.sign(p.lane)
+      goal=next
     }
     if(goal>=0 && goal!==lane && nearest>run.speed*rival.changeDuration*.85)choices.push(lane+Math.sign(goal-lane))
     if(goal===lane && nearest<run.speed*2.3 && !passing && !traffic)return
@@ -154,7 +159,7 @@ function driver(rival:Rival,race:Race):Input {
   chooseLane(rival,race,ahead)
   // The curb lane on the lower road belongs to ambient traffic.
   const lane=laneOffset(rival)
-  const spacing=lap.deck===-1 && lap.path===manhattan ? .26 : .49
+  const spacing=lap.deck===-1 && lap.path===manhattan ? .26 : .30
   const center=lap.path===desert || lap.path===caldera?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
   let offset=lap.deck ? center+lane*spacing : lane
   if(lap.path===caldera && !lap.deck && forks.some(f=>f.start>lap.progress && f.start-lap.progress<95)){
@@ -169,23 +174,29 @@ function driver(rival:Rival,race:Race):Input {
   const error=Math.atan2(Math.sin(turn),Math.cos(turn))
   const steer=Math.max(-1,Math.min(1,error*3.1))
 
-  // Use the normal braking distance even while boost overrides corner assist.
+  // A chasing driver can carry a collected boost through a bend just like
+  // the player. Once back in contention, save charge for open straights.
   const limit=lap.path.assistedSpeed(lap.progress+2,run,false)
-  let speed=Math.min(rival.topSpeed,limit*Math.min(1,rival.pace+.05*chase))
+  const clear=!ahead && !lap.barrier && Math.abs(rival.avoidance-correction)<2
+  const pursuit=Math.max(0,Math.min(1,(deficit-55)/120))
+  const attack=pursuit>0 && clear
+  const cruise=Math.min(rival.topSpeed+12*pursuit,limit*Math.min(1,rival.pace+.05*chase))
+  const straight=Math.abs(steer)<.4 && limit>64
+  const accelerate=straight && deficit> -42 && cruise-run.speed>12
+  if(!clear || (!attack && (!straight || run.speed>=cruise-.3)))run.boosting=false
+  else if(run.speed>25 && !lap.airborne && (attack || accelerate))activateNitro(run)
+  let speed=run.boosting && attack ? lap.path.assistedSpeed(lap.progress,run) : cruise
   if(ahead){
     const gap=distance(ahead)-distance(rival)
     speed=Math.min(speed,Math.max(0,ahead.run.speed+(gap-5.2)*1.3))
   }
   // Spend power to close a gap, then conserve charge when comfortably ahead.
   const lead=Math.max(0,Math.min(1,(-deficit-12)/60))
-  const launch=race.player.power*(rival.pace+.25*chase-.1*lead)
+  const launch=race.player.power*(rival.pace+.25*chase+.6*pursuit-.1*lead)
   const highGear=Math.max(0,Math.min(1,(run.speed-47)/16))
-  run.power=launch+(20*rival.pace+3*chase-launch)*highGear*(1-.55*lead)
+  run.power=launch+(20*rival.pace+3*chase+12*pursuit-launch)*highGear*(1-.55*lead)
 
-  const clear=!ahead && !correction && !lap.airborne && Math.abs(steer)<.4 && !lap.barrier
-  if(!clear || run.speed>=speed-.3)run.boosting=false
-  else if(lead<.5 && run.speed>25 && speed-run.speed>12 && limit>64)activateNitro(run)
-  return {...idle,steer,throttle:run.speed<speed,brake:run.speed>speed+.75}
+  return {...idle,steer,throttle:run.speed<speed,brake:!attack && run.speed>speed+.75}
 }
 
 function resolveContact({run:a,lap:la}:Entrant,{run:b,lap:lb}:Entrant) {
@@ -203,6 +214,26 @@ function resolveContact({run:a,lap:la}:Entrant,{run:b,lap:lb}:Entrant) {
   constrainToTrack(a,false,la)
   constrainToTrack(b,false,lb)
   return true
+}
+
+// Restock once for the trailing pack. A car parked on the pickup must
+// clear it first. The shared taken set also drives the road and GPS markers.
+function raceNitro({refills,restocked,taken,bottles,field,player}:Race){
+  for(const [index,refill] of refills){
+    if(--refill.ticks>0)continue
+    if(Math.abs(refill.lap.progress-bottles[index].metres)<=5 && field.some(e=>e.lap===refill.lap))continue
+    refills.delete(index)
+    taken.delete(index)
+    restocked.add(index)
+  }
+  let hit
+  for(const {run,lap} of field){
+    const pickup=collectNitro(run,lap.progress,taken,bottles)
+    if(!pickup)continue
+    if(run===player)hit=pickup
+    if(!restocked.has(pickup.index))refills.set(pickup.index,{ticks:Math.round(1.5/STEP),lap})
+  }
+  return hit
 }
 
 export function advanceRace(race:Race,input:Input) {
@@ -242,8 +273,7 @@ export function advanceRace(race:Race,input:Input) {
   field.forEach(({run,lap},i)=>finishTrialStep(run,lap,prior[i],!!race.elimination))
   const glass=field[0].lap.glass
   if(glass)advanceGlass(glass,field,prior)
-  const hit=collectNitro(player,field[0].lap.progress,race.taken,race.bottles)
-  for(const {run,lap} of rivals)collectNitro(run,lap.progress,race.taken,race.bottles)
+  const hit=raceNitro(race)
   if(race.elimination)eliminationStep(race)
   else race.place = 1+rivals.filter(({run,lap})=>player.result
     ? run.result && run.result.time<player.result.time

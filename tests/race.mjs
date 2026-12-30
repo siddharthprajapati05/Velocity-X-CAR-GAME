@@ -15,7 +15,7 @@ import cars from '../src/cars.json' with {type:'json'}
 const gas={throttle:true,brake:false,handbrake:false,steer:0}
 const coast={...gas,throttle:false}
 function steering(run,lap) {
-  const offset=lap.deck?laneCenter(lap.progress,lap.deck):0
+  const offset=lap.path===manhattan?laneCenter(lap.progress,lap.deck):lap.deck*5.8
   const target=lap.path.circuitPoint(lap.progress+Math.max(4.2,run.speed*.28),offset)
   const angle=Math.atan2(target.x-run.x,target.z-run.distance)-run.heading
   const error=Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -39,6 +39,22 @@ test('every car can win with road nitro against five different Alpine opponents'
     assert.equal(race.place,1,car.name)
     assert.ok(race.field.every(({run,lap})=>run.result && run.speed===0 && lap.progress>TRIAL_LENGTH+16))
     assert.ok(race.rivals.every(r=>r.run.result.time>player.result.time))
+  }
+})
+
+test('a nitro run keeps a rival within ten seconds on every circuit',()=>{
+  for(const [name,path] of Object.entries({alpine,manhattan,desert,harbor,caldera,japan})){
+    const id='bmw-m3',player=newRun(id),lap=newTrialRun(-4,path)
+    const race=newRace(player,lap,id)
+    for(let i=0;i<260/STEP && !race.field.every(e=>e.run.result);i++){
+      const steer=steering(player,lap)
+      if(Math.abs(steer)<.23 && path.assistedSpeed(lap.progress,player)>62)activateNitro(player)
+      advanceRace(race,{...gas,steer})
+    }
+    assert.ok(race.field.every(e=>e.run.result),name)
+    const fastest=Math.min(...race.rivals.map(r=>r.run.result.time))
+    const gap=fastest-player.result.time
+    assert.ok(Math.abs(gap)<10,name+' fastest rival gap '+gap)
   }
 })
 
@@ -105,6 +121,43 @@ test('a rival collects the real first bottle, spends its charge and leaves nothi
   assert.equal(player.nitroTicks,0)
   assert.equal(race.rivals[1].run.nitroTicks,0)
   assert.equal(newRace(newRun(cars[0].id),newTrialRun(),cars[0].id).taken.size,0)
+})
+
+test('a race canister returns once after 1.5 seconds for a trailing driver',()=>{
+  const {race,place}=contactRace()
+  const leader=place(1,0,48,36)
+  race.rivals[0].lane=1
+  leader.elapsed=1
+  advanceRace(race,coast)
+  for(let i=1;i<1.5/STEP;i++)advanceRace(race,coast)
+  assert.ok(race.taken.has(0))
+  advanceRace(race,coast)
+  assert.ok(!race.taken.has(0))
+  const player=place(0,0,48,36)
+  assert.deepEqual(advanceRace(race,gas),{index:0,percent:30})
+  assert.equal(player.nitroTicks,NITRO_TICKS*.3)
+  for(let i=0;i<2/STEP;i++)advanceRace(race,gas)
+  assert.ok(race.taken.has(0))
+})
+
+test('a parked collector must clear the pickup, but an eliminated one cannot block it',()=>{
+  for(const eliminate of [false,true]){
+    const {race,place}=contactRace()
+    // Leave the last rival stationary on the first pickup.
+    for(let i=0;i<5;i++)place(i,0,90+i*10,25)
+    place(5,0,50,0)
+    race.rivals[4].delay=5
+    if(eliminate)race.elimination={ticks:1800,remaining:1,lastOut:'',elapsed:0}
+    advanceRace(race,gas)
+    assert.ok(race.taken.has(0))
+    for(let i=0;i<1.5/STEP;i++)advanceRace(race,gas)
+    assert.equal(race.taken.has(0),!eliminate)
+    if(!eliminate){
+      place(5,0,60,0)
+      advanceRace(race,gas)
+      assert.ok(!race.taken.has(0))
+    }
+  }
 })
 
 test('rivals wait for a safe gap before moving out to pass',()=>{

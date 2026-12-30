@@ -46,32 +46,70 @@
     <div id="info" aria-live="polite">
       <div class="maker"><i aria-hidden="true"></i><span id="meta"></span><span id="edition" hidden></span></div>
       <h1>Loading</h1>
-      <div class="credits"><span>Model by</span> <a id="credit" target="_blank" rel="noopener"></a><span>·</span><a id="license" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"></a></div>
     </div>
-    <fieldset id="paint" disabled aria-label="Body paint">
-      <div class="label">Body color <output id="colorName" aria-live="polite">Original</output></div>
-      <div id="swatches" role="group" aria-label="Choose a color">
-        <label class="custom" title="Custom color">
-          <input id="custom" aria-label="Custom body color" type="color" value="#ff590c">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+    <div id="garageDetails">
+      <div class="garageSwitch" role="group" aria-label="Garage view">
+        <button id="showSpecs" aria-controls="specs" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19a10 10 0 1 1 18 0H3ZM12 15l5-6M5 13h2M12 5v2"/><circle cx="12" cy="15" r="1.5"/></svg>
+          In-game specs
+        </button>
+        <button id="showPaint" aria-controls="paint" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="15" height="7" rx="2"/><path d="M18 6h3v7h-9v3"/><rect x="10" y="16" width="4" height="6" rx="1"/></svg>
+          Paint
+        </button>
+      </div>
+      <dl id="specs" aria-label="In-game car specifications" aria-live="polite" aria-atomic="true">
+        <div class="headlineStat">
+          <dt>Top speed</dt><dd><strong id="specSpeed"></strong> km/h</dd>
+        </div>
+        <div class="headlineStat">
+          <dt>0–100 km/h</dt><dd><strong id="specSprint"></strong> s</dd>
+        </div>
+        <div class="specRow">
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-13h-7Z"/></svg>Nitro limit</dt>
+          <dd id="specNitro"></dd>
+        </div>
+        <div class="specRow">
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>100–0 km/h</dt>
+          <dd id="specBraking"></dd>
+        </div>
+        <div class="specRow">
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-6A11 11 0 0 1 14 4h7M11 21v-6a3 3 0 0 1 3-3h7M7 20v-3m1-5 2-2m5-2h3"/></svg>Cornering grip</dt>
+          <dd id="specGrip"></dd>
+        </div>
+        <div class="specRow">
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h3l2-2h5l2 2h2v3l3-2v9l-3-2v3H9l-4-4Zm-3 2v6m0-3h3m7-7V3M9 3h6"/></svg>Engine</dt>
+          <dd id="specEngine"></dd>
+        </div>
+        <div class="specRow">
+          <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M12 5v14M19 5v7H5"/><circle cx="19" cy="18" r="2"/></svg>Transmission</dt>
+          <dd id="specGears"></dd>
+        </div>
+      </dl>
+      <fieldset id="paint" inert disabled aria-label="Body paint">
+        <div class="label">Body color <output id="colorName" aria-live="polite">Original</output></div>
+        <div id="swatches" role="group" aria-label="Choose a color">
+          <label class="custom" title="Custom color">
+            <input id="custom" aria-label="Custom body color" type="color" value="#ff590c">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+          </label>
+        </div>
+        <label class="label shadeControl">Shade
+          <input id="paintShade" type="range" min="-4" max="4" step="1" value="0" aria-label="Paint shade">
         </label>
-      </div>
-      <label class="label shadeControl">Shade
-        <input id="paintShade" type="range" min="-4" max="4" step="1" value="0" aria-label="Paint shade">
-      </label>
-      <div class="label">Finish</div>
-      <div id="finishes" role="group" aria-label="Paint finish">
-        <button data-finish="gloss">Gloss</button><button data-finish="satin">Satin</button><button data-finish="matte">Matte</button>
-      </div>
-      <button id="restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Restore original</button>
-    </fieldset>
+        <div class="label">Finish</div>
+        <div id="finishes" role="group" aria-label="Paint finish">
+          <button data-finish="gloss">Gloss</button><button data-finish="satin">Satin</button><button data-finish="matte">Matte</button>
+        </div>
+        <button id="restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Restore original</button>
+      </fieldset>
+    </div>
     <div class="tools" aria-label="Preview controls">
       <button id="rotate" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6q-6 2-6 6c0 8 20 8 20 0q0-5-9-6m3-3-3 3 3 3"/></svg>Auto-rotate</button>
       <button id="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 .6-4 4-1L10 6h6l3 4 3 1v5h-2m-4 0H8m-4 0H2m5-6h12m-6-4v4"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg>Side view</button>
       <button id="lights" aria-label="Headlights" title="Headlights (H)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M14 5a7 7 0 0 1 0 14H11V5zM7 6 2 8m5 3-5 2m5 3-5 2"/></svg></button>
       <button id="reset" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
     </div>
-    <a id="download" title="Download the original, unmodified model"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Original GLB</a>
   </main>
   <footer>
     <div class="row"><strong>Car collection</strong><span id="count"></span>

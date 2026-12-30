@@ -33,7 +33,11 @@ test('New York closes at eight kilometres with tangent bends, clear portals and 
     assert.equal(bridge(span).y,0)
     assert.equal(laneCenter(a+span/2,1),laneCenter(a+span/2,-1))
     assert.ok(bridge(span/2).base>10)
-    assert.equal(cityPickups.filter(p=>p.metres===a+110).length,2)
+    for(const d of [110,490]){
+      const row=cityPickups.filter(p=>p.metres===a+d)
+      assert.deepEqual(row.map(p=>p.lane),[-5.8,5.8])
+      assert.deepEqual(row.map(p=>p.y),[0,bridge(d).y])
+    }
   }
 })
 
