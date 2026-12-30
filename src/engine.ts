@@ -99,9 +99,62 @@ function createMotor(ctx:AudioContext,id:string) {
   const brakes=loop('bandpass',noise)
   brakes.filter.Q.value=1.2
   const loops=[engine,wind,tyres,induction,brakes]
+  // Cache one bank of detuned sheet-metal resonances and a falling
+  // chassis thump. Playback pitch and level vary with each impulse.
+  let collision:AudioBuffer|undefined
+  const impacts=new Set<AudioBufferSourceNode>()
+  function strike(strength:number){
+    if(!collision){
+      collision=ctx.createBuffer(1,Math.floor(ctx.sampleRate*1.35),ctx.sampleRate)
+      const data=collision.getChannelData(0)
+      for(let i=0;i<data.length;i++){
+        const t=i/ctx.sampleRate
+        const noise=Math.random()*2-1
+        const thump=Math.sin(2*Math.PI*(49*t+2.15*(1-Math.exp(-44*t))))
+        const buckle=Math.sin(2371*t)+Math.sin(4067*t)+.7*Math.sin(7670*t+noise)
+        const rattle=Math.max(0,Math.sin(93*t)*Math.cos(32*t))
+        data[i]=Math.tanh(1.6*thump*Math.exp(-14*t)+.35*buckle*Math.exp(-6*t)
+          +noise*(1.6*Math.exp(-34*t)+.65*rattle*Math.exp(-3.4*t)))
+      }
+    }
+    const source=ctx.createBufferSource(),level=ctx.createGain()
+    source.buffer=collision
+    source.playbackRate.value=1.22-.51*strength+.07*Math.random()
+    level.gain.value=strength
+    source.connect(level).connect(master)
+    impacts.add(source)
+    source.onended=()=>impacts.delete(source)
+    source.start()
+  }
+  // A low pressure transient under a rising, filtered rush of air.
+  let waveBuffer:AudioBuffer|undefined
+  function shockwave(){
+    if(!waveBuffer){
+      waveBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+      const data=waveBuffer.getChannelData(0)
+      let air=0
+      for(let i=0;i<data.length;i++){
+        const t=i/ctx.sampleRate
+        air+=(Math.random()*2-1-air)*(.07+.7*t)
+        const pressure=Math.sin(2*Math.PI*(44*t+2.2*(1-Math.exp(-38*t))))
+        data[i]=.84*pressure*Math.exp(-7*t)+1.55*air*Math.sin(Math.PI*Math.sqrt(t))*(1-t)
+      }
+    }
+    const source=ctx.createBufferSource()
+    source.buffer=waveBuffer
+    source.connect(master)
+    impacts.add(source)
+    source.onended=()=>impacts.delete(source)
+    source.start()
+  }
+  function stopImpacts(){
+    for(const source of impacts)source.stop()
+    impacts.clear()
+  }
   let upshift=0,downshift=0
   let lastGear=0
   return {
+    strike,stopImpacts,shockwave,
     shatter(volume:number){
       // A short impact followed by many independently decaying glass chips.
       const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
@@ -128,6 +181,7 @@ function createMotor(ctx:AudioContext,id:string) {
     },
     silence() { master.gain.setTargetAtTime(0,ctx.currentTime,0.012) },
     dispose() {
+      stopImpacts()
       master.gain.setTargetAtTime(0,ctx.currentTime,0.009)
       for(const layer of loops)layer.source.stop(ctx.currentTime+0.06)
     },
@@ -178,6 +232,9 @@ export function engineSound() {
   }
   return {
     get label(){return !motor?'Sound off':muted?'Unmute':'Mute'},
+    shockwave(){if(!muted)motor?.shockwave()},
+    strike(strength:number){if(!muted)motor?.strike(strength)},
+    stopImpacts(){motor?.stopImpacts()},
     shatter(volume=1){if(!muted)motor?.shatter(volume)},
     start(id:string) {
       gear=0

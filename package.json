@@ -5,11 +5,13 @@
   "private": true,
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js",
-    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/vite/bin/vite.js build && node offline.mjs",
+    "build": "npm run build:web && node offline.mjs",
+    "build:web": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
-    "test": "node --experimental-strip-types --test tests/cars.mjs tests/drive.mjs tests/track.mjs tests/engine.mjs tests/race.mjs tests/menu.mjs tests/new-york.mjs tests/challenges.mjs tests/desert.mjs tests/caldera.mjs tests/japan.mjs"
+    "test": "node --experimental-strip-types --test tests/cars.mjs tests/drive.mjs tests/crashes.mjs tests/actions.mjs tests/graphics.mjs tests/track.mjs tests/engine.mjs tests/race.mjs tests/menu.mjs tests/new-york.mjs tests/challenges.mjs tests/desert.mjs tests/caldera.mjs tests/japan.mjs tests/web.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.4",
     "three": "0.183.2",
     "@fontsource-variable/inter": "5.3.1"
   },

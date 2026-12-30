@@ -1,8 +1,8 @@
 import * as T from 'three'
-import asphalt from '../trial-assets/Textures/tarmac.jpg?url&inline'
-import firs from '../trial-assets/Textures/spruce.png?url&inline'
-import beach from '../desert/sand.jpg?url&inline'
-import palm from '../desert/palm.png?url&inline'
+import asphalt from '../trial-assets/Textures/tarmac.jpg?url'
+import firs from '../trial-assets/Textures/spruce.png?url'
+import beach from '../desert/sand.jpg?url'
+import palm from '../desert/palm.png?url'
 import { buildHarbor } from './scene.ts'
 
 export async function loadHarbor(renderer:T.WebGLRenderer){

@@ -39,7 +39,7 @@ export function winterPavement(map?:T.Texture) {
     }
     // Exclude the road itself and reuse the valley's shadow map.
     reflected.value=0
-    if(!cars.length || !map || camera.userData.driverIntro)return
+    if(camera.userData.lowGraphics || !cars.length || !map || camera.userData.driverIntro)return
     const {x,z}=camera.position
     if(tunnelCover(x,z)===1 || (Math.abs(z-BRIDGE_Z)<16 && Math.abs(x-BRIDGE_CENTER_X)<BRIDGE_HALF_LENGTH))return
     mirrorView(camera,mirror)

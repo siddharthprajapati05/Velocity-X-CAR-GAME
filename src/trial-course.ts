@@ -3,9 +3,9 @@ import { tunnelCover } from './alpine-tunnel.ts'
 import * as T from 'three'
 import { lightCourse } from './course.ts'
 import { addFlurries, buildCircuitScenery } from './circuit-scenery.ts'
-import skyline from './trial-assets/Textures/alps.jpg?url&inline'
-import firs from './trial-assets/Textures/spruce.png?url&inline'
-import pavement from './trial-assets/Textures/tarmac.jpg?url&inline'
+import skyline from './trial-assets/Textures/alps.jpg?url'
+import firs from './trial-assets/Textures/spruce.png?url'
+import pavement from './trial-assets/Textures/tarmac.jpg?url'
 
 function finishBanner() {
   const canvas=document.createElement('canvas')

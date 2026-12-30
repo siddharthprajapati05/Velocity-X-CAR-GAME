@@ -45,7 +45,7 @@ export function newRun(id:string) {
     speed:0, slide:0, x:0, distance:0, acceleration:0, wheelTravel:0,
     steer:0, yaw:0, yawRate:0, heading:0, roll:0,
     driftAngle:0, driftScore:0,
-    nitroTicks:0, boosting:false, brakingNow:false, reverseDelay:0,
+    nitroTicks:0, boosting:false, boostAge:0, shockTicks:0, burstTicks:0, brakingNow:false, reverseDelay:0,
     elapsed:0, started:false, result:null as null | {time:number, kmh:number}
   }
 }
@@ -85,14 +85,29 @@ function slow(speed:number, amount:number) {
   return remaining>0 ? Math.sign(speed)*remaining : 0
 }
 
+export const perfectStart=36, perfectEnd=84, shockDuration=192
+
 export function activateNitro(run:Run) {
-  if(!run.crash && run.started && !run.result && run.speed>=0 && run.nitroTicks>0) run.boosting=true
+  if(!run.boosting && !run.crash && run.started && !run.result && run.speed>=0 && run.nitroTicks>0){
+    run.boosting=true
+    run.boostAge=0
+  }
+}
+
+// Only a fresh key press can hit the timing window. AI throttle requests
+// and keyboard auto-repeat must never promote an ordinary boost.
+export function tapNitro(run:Run){
+  if(!run.boosting){activateNitro(run);return}
+  if(run.crash || run.result || run.shockTicks || run.boostAge>perfectEnd)return
+  if(run.boostAge>=perfectStart)run.shockTicks=shockDuration
+  run.boostAge=perfectEnd+1
 }
 
 export function updateSpeed(run:Run, input:Input, drifting:boolean) {
   const dt = STEP
   const before = run.speed
   if(input.brake || input.handbrake || run.result || before<0) run.boosting=false
+  if(!run.boosting)run.shockTicks=0
   if(!input.brake)run.reverseDelay=0
   if (run.result) {
     // Bring the car to a stop after the finish.
@@ -113,9 +128,15 @@ export function updateSpeed(run:Run, input:Input, drifting:boolean) {
     else run.speed=Math.max(-9,before-5*dt)
   } else if (input.throttle || run.boosting) {
     const drive = run.power / (1 + (before/46)**2)
-    const boost=run.boosting?11.5:0
+    const boost=run.shockTicks?28:run.boosting?11.5:run.burstTicks?9:0
+    if(run.burstTicks)run.burstTicks--
     run.speed = before < 0 ? slow(before,run.braking*dt) : before + (drive + boost - 0.0005*before*before)*dt
-    if(run.boosting && --run.nitroTicks===0) run.boosting=false
+    if(run.boosting){
+      run.boostAge++
+      run.nitroTicks=Math.max(0,run.nitroTicks-(run.shockTicks?2:1))
+      if(run.shockTicks)run.shockTicks--
+      if(!run.nitroTicks){run.boosting=false;run.shockTicks=0}
+    }
   } else {
     run.speed = slow(before, (1.1 + 0.0014*before*before)*dt)
   }

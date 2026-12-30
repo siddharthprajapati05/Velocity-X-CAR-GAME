@@ -17,7 +17,7 @@ export type Crash={
 
 // Effective arcade masses in kg. The fitted cars have a common width.
 const mass=(car:Run)=>1450*car.halfLength/2.2
-export function normalSpeed(car:Run,{nx,nz}:Normal,heading=car.heading){
+function normalSpeed(car:Run,{nx,nz}:Normal,heading=car.heading){
   const s=Math.sin(heading),c=Math.cos(heading)
   return car.speed*(nx*s+nz*c)+car.slide*(nx*c-nz*s)
 }
@@ -52,6 +52,7 @@ function topple(car:Run,hit:Impact,kind:Crash['kind'],offset=0){
     rollRate:lateral?Math.sign(side)*rate:twist*rate*(.38+.23*Math.abs(Math.sin(car.distance))),
     lift:0,vertical:2.8+strength*2.1,compression:0,springSpeed:1.85,bounces:0
   }
+  car.burstTicks=car.shockTicks=0
   car.boosting=car.brakingNow=false
   car.steer=car.yawRate=car.driftAngle=car.roll=car.acceleration=0
 }
@@ -65,7 +66,8 @@ export function racerImpact(player:Run,other:Run,normal:Normal){
   if(player.result || other.result || protectedCar(player) || protectedCar(other))return
   const a=normalSpeed(player,normal), b=normalSpeed(other,normal)
   const closing=a-b
-  if(closing<1.35)return
+  const shock=player.shockTicks>0 && player.speed>=14
+  if(closing<(shock?.25:1.35))return
   const {nx,nz}=normal
   const reduced=mass(player)*mass(other)/(mass(player)+mass(other))
   const front=impact(player,normal,closing,reduced)
@@ -75,10 +77,13 @@ export function racerImpact(player:Run,other:Run,normal:Normal){
   const attacking=a>0 && a>=-b && player.speed>0
   const sideHit=Math.abs(front.side)>.65 && front.force>108000
   const nitro=player.boosting && closing>=3 && player.speed>=14
-  if(headOn && closing>=23 || !attacking && front.force>=245000){
+  // Cars already rolling away absorb more of a rear shunt through acceleration.
+  const severe=front.force>=(front.end<-.8 && player.speed>20?450000:245000)
+  if(headOn && closing>=23 || !attacking && severe){
     topple(player,front,'wreck',offset)
   }else if(attacking && !player.knockdownLock &&
-      (nitro || sideHit || player.speed>=36 && front.force>=94000)){
+      (shock || nitro || sideHit || player.speed>=36 && front.force>=94000)){
+    if(shock)back.strength=Math.min(1,back.strength+.6)
     topple(other,back,'knockdown',offset)
     player.knockdownLock=Math.round(1.35/STEP)
     return
@@ -86,27 +91,37 @@ export function racerImpact(player:Run,other:Run,normal:Normal){
   scrape(other,back)
 }
 
-export function obstacleImpact(car:Run,normal:Normal,closing:number,traffic=false){
-  if(car.result || protectedCar(car) || closing<1.35)return
-  const hit=impact(car,normal,closing,mass(car)*(traffic?.35:1))
-  // Traffic yields on a same-direction bumper hit. Its recoil is already
-  // handled by the city solver, including the lateral escape impulse.
-  const square=Math.abs(hit.end)>.68
-  const severe=traffic ? !car.boosting && hit.force>360000 :
-    hit.force>(square?340000:490000)
-  if(!car.rival && severe){
-    if(!traffic){
-      const s=Math.sin(car.heading),c=Math.cos(car.heading)
-      car.speed=hit.speed-1.16*closing*(s*hit.nx+c*hit.nz)
-      car.slide=hit.slide-1.16*closing*(c*hit.nx-s*hit.nz)
-    }
+// The track constraint can remove all lateral velocity. Retain the incoming
+// motion for both the impulse and the outgoing debris.
+export function railImpact(car:Run,normal:Normal,speed:number,slide:number){
+  const s=Math.sin(car.heading),c=Math.cos(car.heading)
+  const forward=s*normal.nx+c*normal.nz,right=c*normal.nx-s*normal.nz
+  const closing=speed*forward+slide*right
+  if(car.result || protectedCar(car) || closing<1.35)return 0
+  const hit=impact(car,normal,closing,mass(car))
+  hit.speed=speed
+  hit.slide=slide
+  if(hit.force>(Math.abs(hit.end)>.68?340000:490000)){
+    car.speed=speed-1.16*closing*forward
+    car.slide=slide-1.16*closing*right
     topple(car,hit,'wreck')
   }else scrape(car,hit)
+  return closing
+}
+
+export function trafficImpact(car:Run,normal:Normal,closing:number,oncoming:boolean){
+  if(car.result || protectedCar(car) || closing<1.35)return
+  const hit=impact(car,normal,closing,mass(car)*.35)
+  // A yielding taxi can be pushed aside with nitro. Driving into the
+  // front of an oncoming vehicle still wrecks a boosted car.
+  const headOn=oncoming && hit.end>.55 && closing>=23
+  if(!car.rival && (headOn || !car.boosting && hit.force>360000))topple(car,hit,'wreck')
+  else scrape(car,hit)
 }
 
 export function landingImpact(car:Run,fallSpeed:number){
   if(car.rival || car.result || protectedCar(car))return
-  if(Math.cos(car.roll)>-.25 && fallSpeed<24)return
+  if(Math.cos(car.roll)>0 && fallSpeed<24)return
   const hit=impact(car,{nx:Math.sin(car.yaw),nz:Math.cos(car.yaw)},Math.max(12,fallSpeed),mass(car))
   topple(car,hit,'wreck')
   car.crash!.vertical=Math.min(3,fallSpeed*.16)

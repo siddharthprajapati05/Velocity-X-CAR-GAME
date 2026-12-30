@@ -3,3 +3,6 @@ dist
 .DS_Store
 ._*
 /Velocity X Garage.html
+
+.vercel/
+/velocity-x-*.zip

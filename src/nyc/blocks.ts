@@ -6,12 +6,15 @@ import { forkAt, manhattan } from './route.ts'
 export function architecture(facades:T.Texture,shops:T.Texture,ads:T.Texture,tree:T.Texture,retail:T.Texture,clock:{value:number}){
   // Derive storeys from the instance dimensions. The gradient of the unwrapped
   // UV keeps the mip level stable across tile boundaries at oblique angles.
+  const cityNight={value:0}
   const skins=Array.from({length:4},(_,i)=>{
     const glass=i>=2
     const mat=new T.MeshStandardMaterial({map:facades,roughness:glass?.205:.79,metalness:glass?.42:.02})
     mat.name=['Brownstone','Limestone','Curtain wall','Bronze glass'][i]
     mat.customProgramCacheKey=()=>mat.name
     mat.onBeforeCompile=s=>{
+      s.uniforms.cityNight=cityNight
+      s.fragmentShader='uniform float cityNight;\n'+s.fragmentShader
       s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
         vec2 extent=vec2(length(instanceMatrix[abs(normal.x)>.5?2:0].xyz),length(instanceMatrix[1].xyz));
@@ -23,7 +26,10 @@ export function architecture(facades:T.Texture,shops:T.Texture,ads:T.Texture,tre
         vec3 pane=textureGrad(map,atlas,dFdx(tile),dFdy(tile)).rgb;
         float floorTint=.86+.14*fract(sin(dot(floor(vMapUv*vec2(6.,5.)),vec2(5.1,7.3)))*1743.1);
         diffuseColor.rgb*=pane*floorTint;
-        totalEmissiveRadiance+=pane*.13;
+        vec2 bay=abs(fract(vMapUv*vec2(6.,5.))-.5);
+        float bulb=smoothstep(.931,.987,floorTint)*(1.-smoothstep(.28,.34,bay.x))*(1.-smoothstep(.21,.31,bay.y));
+        vec3 glow=mix(vec3(.46,.74,1.),vec3(1.,.59,.22),step(.961,floorTint));
+        totalEmissiveRadiance+=pane*.13+cityNight*bulb*glow*(.19+.45*pane);
       `)
     }
     return mat
@@ -52,7 +58,7 @@ export function architecture(facades:T.Texture,shops:T.Texture,ads:T.Texture,tre
     return g
   })
   const foliage=new T.MeshStandardMaterial({map:tree,alphaTest:.48,side:T.DoubleSide,roughness:.94})
-  return {skins,displays,shopFronts,windows,foliage}
+  return {cityNight,skins,displays,shopFronts,windows,foliage}
 }
 
 const steel=0x303d43,cream=0xd1bda0

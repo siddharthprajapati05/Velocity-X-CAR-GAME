@@ -1,0 +1,13 @@
+node_modules/
+dist/
+tests/
+**/._*
+**/.DS_Store
+Velocity X Garage.html
+Cars.png
+Driver preview.png
+src/home-driver.webp
+src/map-previews/harbor.jpg
+src/map-previews/japan.jpg
+src/map-previews/tokyo.jpg
+/velocity-x-*.zip

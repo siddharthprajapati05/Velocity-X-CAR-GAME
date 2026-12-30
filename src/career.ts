@@ -1,4 +1,4 @@
-import cars from './cars.json' with {type:'json'}
+import cars from './catalog.ts'
 import { stages, progress, numberText, objective, prices, starter, prize } from './progress.ts'
 
 const el=(id:string)=>document.getElementById(id)!

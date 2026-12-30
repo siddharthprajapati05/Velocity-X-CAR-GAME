@@ -1,3 +1,4 @@
+import { tapLaunch, launchWindow, burstTime, raceSkills, recordPhoto } from '../src/race-skills.ts'
 import { japan } from '../src/japan/route.ts'
 import { caldera } from '../src/caldera/route.ts'
 import { harbor } from '../src/harbor/route.ts'
@@ -343,4 +344,126 @@ test('Neon Harbor loops through five timed rounds and retires one distinct rival
     assert.equal(player.result.time,interval*5)
     assert.equal(race.place,1)
   }
+})
+
+test('perfect start needs a single timed tap and throttle at GO, with no charge cost',()=>{
+  for(const ticks of [launchWindow+1,launchWindow,1]){
+    for(const input of [gas,coast]){
+      const {race}=contactRace()
+      race.countdown=ticks
+      tapLaunch(race)
+      for(let i=0;i<ticks;i++){
+        advanceRace(race,gas)
+        if(i===0)tapLaunch(race)
+      }
+      assert.equal(race.player.speed,0)
+      advanceRace(race,input)
+      const perfect=ticks<=launchWindow && input.throttle
+      assert.equal(race.player.burstTicks,perfect?burstTime-1:0)
+      assert.equal(race.player.nitroTicks,0)
+      if(perfect)assert.ok(race.player.speed>race.player.power*STEP)
+      advanceRace(race,{...gas,brake:true})
+      assert.equal(race.player.burstTicks,0)
+    }
+  }
+})
+
+test('a sustained tow followed by a lane change releases one slingshot without consuming nitro',()=>{
+  const {race,place}=contactRace()
+  const player=place(0,0,5,32)
+  place(1,0,24,32)
+  race.rivals[0].lane=1
+  player.nitroTicks=108
+  for(let i=0;i<121;i++)advanceRace(race,gas)
+  assert.equal(race.skills.charge,120)
+  assert.equal(player.burstTicks,0)
+  assert.equal(race.skills.source,0)
+  player.x=2.1
+  const before=player.speed
+  advanceRace(race,gas)
+  assert.ok(player.speed-before>10*STEP)
+  assert.equal(player.nitroTicks,108)
+  assert.equal(race.skills.burst,'Slingshot')
+  assert.equal(race.skills.charge,0)
+  assert.ok(player.burstTicks>0)
+  activateNitro(player)
+  advanceRace(race,gas)
+  assert.equal(player.burstTicks,0)
+  assert.equal(player.nitroTicks,107)
+})
+
+test('slipstream cannot be banked across contact, jumps, slow traffic, decks or laps',()=>{
+  for(const block of ['deck','air','laps','speed','barrier','protection','hit','distance']){
+    const {race,place}=contactRace()
+    const player=place(0,0,70,43)
+    const lead=place(1,0,90,42)
+    const lap=race.field[0].lap
+    for(let i=0;i<120;i++)raceSkills(race,gas)
+    assert.equal(race.skills.charge,120)
+    if(block==='deck')lap.deck=-1
+    if(block==='air')lap.airborne=true
+    if(block==='laps')lap.loops=1
+    if(block==='speed')lead.speed=15
+    if(block==='barrier')lap.barrier=true
+    if(block==='protection')lead.protection=12
+    if(block==='hit')lap.actions.blocked.set(lead,player.elapsed+3)
+    if(block==='distance')place(1,0,121,42)
+    player.x=3
+    raceSkills(race,gas)
+    assert.equal(race.skills.charge,0,block)
+    assert.equal(player.burstTicks,0,block)
+  }
+})
+
+test('rivals choose the clearer exit and anticipate a player cutting across their lane',()=>{
+  for(const blocked of [false,true]){
+    const {race,place}=contactRace()
+    place(0,0,102,38)
+    const bot=place(1,0,80,45)
+    place(2,4.4,135,blocked?25:45)
+    bot.elapsed=5
+    race.rivals[0].lane=1
+    advanceRace(race,gas)
+    assert.equal(race.rivals[0].lane,blocked?0:2)
+  }
+  for(const cut of [false,true]){
+    const {race,place}=contactRace()
+    const player=place(0,3.8,91,28)
+    player.heading=player.yaw=cut?-.23:0
+    const bot=place(1,0,80,46)
+    bot.elapsed=1
+    race.rivals[0].lane=1
+    advanceRace(race,gas)
+    assert.equal(bot.brakingNow,cut)
+  }
+})
+
+test('photo finish compares interpolated crossing times in either order and omits distant rivals',()=>{
+  for(const gap of [-2,2,15]){
+    const {race,place}=contactRace()
+    for(let i=2;i<6;i++)place(i,-4.4,-50-10*i,38)
+    place(0,0,-18,42)
+    place(1,4.4,-18+gap,42)
+    race.rivals[0].lane=2
+    for(const {lap} of race.field.slice(0,2))lap.progress+=TRIAL_LENGTH
+    for(let i=0;i<75;i++)advanceRace(race,gas)
+    const delta=race.player.result.time-race.rivals[0].run.result.time
+    if(gap===15)assert.equal(race.skills.photo,undefined)
+    else assert.deepEqual(race.skills.photo,{slot:0,delta})
+    assert.equal(race.place,gap<0?1:2)
+  }
+})
+
+test('a three-car photo waits for the closest rival before choosing the camera target',()=>{
+  const {race}=contactRace()
+  for(const {run} of race.field)run.elapsed=90.01
+  race.player.result={time:90,kmh:202}
+  race.rivals[0].run.result={time:89.85,kmh:211}
+  recordPhoto(race)
+  assert.equal(race.skills.photo,undefined)
+  for(const {run} of race.field)run.elapsed=90.1
+  race.rivals[2].run.result={time:90.07,kmh:242}
+  recordPhoto(race)
+  assert.equal(race.skills.photo.slot,2)
+  assert.ok(Math.abs(race.skills.photo.delta+.07)<1e-8)
 })

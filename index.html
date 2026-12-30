@@ -229,7 +229,12 @@
     <dl>
       <dt>Accelerate</dt><dd>W / ↑</dd><dt>Brake or reverse</dt><dd>S / ↓</dd>
       <dt>Steer</dt><dd>A D / ← →</dd><dt>Drift or handbrake</dt><dd>Space</dd>
-      <dt>Nitro</dt><dd>N</dd><dt>Headlights</dt><dd>H</dd>
+      <dt>Nitro</dt><dd>N</dd>
+      <dt>Perfect start</dt><dd>N on green before GO</dd>
+      <dt>Slingshot</dt><dd>Draft, then steer out</dd>
+      <dt>Shockwave</dt><dd>N in the purple zone</dd>
+      <dt>Barrel roll / flat 360°</dt><dd>Q / E at a jump</dd>
+      <dt>Headlights</dt><dd>H</dd>
       <dt>Next / previous camera</dt><dd>C / Shift + C</dd>
       <dt>Select camera</dt><dd>1–9</dd><dt>Look back</dt><dd>Hold B</dd>
       <dt>GPS / full circuit</dt><dd>V</dd>
@@ -311,9 +316,19 @@
         </button>
       </div>
     </div>
+    <div id="actionStatus" role="status" hidden><strong id="actionTitle"></strong><span id="actionValue"></span></div>
+    <div id="crashNotice" role="status" hidden></div>
     <div id="nyFork" hidden></div>
     <div id="message" role="status">
       <strong id="prompt"></strong><span id="score"></span>
+      <div id="launchRail" hidden><i id="launchMarker"></i></div>
+    </div>
+    <div id="towMeter" hidden>
+      <strong id="towTitle"></strong><b id="towDetail"></b>
+      <div><i id="towFill"></i></div>
+    </div>
+    <div id="photoFinish" hidden>
+      <strong>Photo finish</strong><b id="photoGap"></b><span id="photoRival"></span>
     </div>
     <dialog id="pauseMenu" aria-labelledby="pauseTitle" aria-describedby="pauseTrack">
       <div class="eyebrow"><i></i><span id="pauseTrack"></span></div>
@@ -325,12 +340,32 @@
         <button id="returnGarage"><svg><use href="#workshop"/></svg>Return to Garage <kbd>G</kbd></button>
         <button id="returnHome"><svg viewBox="0 0 24 24"><path d="m2 11 10-8 10 8M5 9v12h5v-7h4v7h5V9"/></svg>Return to Home <kbd>Home</kbd></button>
       </div>
+      <fieldset id="graphics">
+        <legend>Race graphics</legend>
+        <label>Quality<select id="quality">
+          <option value="low">Low</option><option value="medium">Medium</option>
+          <option value="high">High</option><option value="ultra">Ultra</option>
+        </select></label>
+        <label>Time of day<select id="lighting">
+          <option value="cycle">Day / night cycle</option><option value="day">Daylight</option>
+          <option value="sunset">Golden hour</option><option value="night">Night</option>
+        </select></label>
+        <label>Weather<select id="weather">
+          <option value="dynamic">Dynamic</option><option value="clear">Clear</option>
+          <option value="storm">Storm</option>
+        </select></label>
+        <label class="blurToggle"><input type="checkbox" id="motionBlur"> Motion blur</label>
+      </fieldset>
       <div id="pauseKeys" hidden>
         <span><kbd>↑</kbd><kbd>↓</kbd> Gas / brake</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span>
         <span><kbd>1–9</kbd> Select camera</span><span><kbd>Shift</kbd> + <kbd>C</kbd> Previous camera</span>
       </div>
     </dialog>
     <div id="nitro" aria-label="Nitro charge">
+      <div id="boostTiming" hidden>
+        <strong id="boostPrompt">SHOCKWAVE</strong>
+        <div class="boostTrack"><i id="boostTick"></i></div>
+      </div>
       <div class="nitroLabel">
         <kbd>N</kbd><svg viewBox="0 0 16 22" aria-hidden="true"><path fill="currentColor" d="M9 0H16L9 9H15L2 22L6 12H0Z"/></svg>
         <strong id="nitroStatus">NITRO</strong><span id="nitroGain" hidden></span><b id="nitroPercent">0%</b>
@@ -346,7 +381,7 @@
       <div class="resultCard">
         <div class="eyebrow"><i></i><span id="resultEvent"></span></div>
         <div role="status"><h2 id="resultTitle"></h2><strong id="resultValue"></strong>
-          <p id="resultDetail"></p><p id="resultReward"></p><p id="resultNote"></p>
+          <p id="resultDetail"></p><p id="resultReward"></p><p id="resultNote"></p><p id="eventPhoto" hidden></p>
         </div>
         <div class="resultActions">
           <button class="primary" id="continueEvent"><span id="continueLabel"></span><svg><use href="#arrow"/></svg></button>
@@ -359,7 +394,7 @@
     <div class="bindings" role="group" aria-label="Driving shortcuts">
       <span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake / reverse</span>
       <span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Space</kbd> Drift</span>
-      <span><kbd>N</kbd> Nitro</span>
+      <span><kbd>N</kbd> Nitro</span><span><kbd>Q</kbd> Roll <kbd>E</kbd> 360°</span>
       <button id="changeCamera" title="Next camera (C) · Previous (Shift + C) · Select (1–9)" aria-label="Next camera">
         <kbd>C</kbd><b id="cameraIndex">1</b><span id="cameraName">Chase</span>
       </button><span><kbd>B</kbd> Rear (hold)</span>

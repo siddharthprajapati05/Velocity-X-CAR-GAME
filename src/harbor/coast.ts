@@ -132,6 +132,7 @@ export function coast(scene:T.Scene,sand:T.Texture,palm:T.Texture,spruce:T.Textu
         #include <colorspace_fragment>
       }`
   }))
+  sky.name='Harbor sky'
   sky.frustumCulled=false
   sky.renderOrder=-10
   scene.add(sky)

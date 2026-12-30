@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { lightCourse } from '../course.ts'
-import { district, plane, random, type District } from '../nyc/kit.ts'
+import { district, plane, drum, solid, random, type District } from '../nyc/kit.ts'
 import { landscape } from './landscape.ts'
 import { japan, heightAt } from './route.ts'
 import { bridge, pavement, point, roadway, signs } from './road.ts'
@@ -135,6 +135,12 @@ export function buildJapan(tar:T.Texture,fuji:T.Texture,sakura:T.Texture,cedar:T
   sky.groundColor.setHex(0xd6c9b4)
   sky.intensity=1.68
   const {weather,petals}=landscape(scene,fuji,ridges,waterGates)
+  const paper=new T.MeshBasicMaterial()
+  paper.name='Festival lanterns'
+  function illuminate(night:number){
+    paper.color.setRGB(.92+night*2.1,.089+night*.48,.035+night*.071)
+  }
+  illuminate(0)
   const surface=pavement(tar),boards=signs(),plant=nursery(sakura,cedar)
   const earth=new T.MeshLambertMaterial({map:tar,vertexColors:true})
   const store=shops(facades),rand=random(29)
@@ -144,6 +150,18 @@ export function buildJapan(tar:T.Texture,fuji:T.Texture,sakura:T.Texture,cedar:T
     const b=district(scene,japan,'Japan')
     roadway(b,start,end,surface.material,boards)
     banks(b,start,end,earth)
+    // Lanterns face the carriageway beside the lakeshore shrines and shops.
+    b.lod(245)
+    for(let m=start+12;m<end;m+=20){
+      if(!village(m) && !gates.some(([gate])=>Math.abs(gate-m)<105))continue
+      for(const s of [-1,1]){
+        const base=heightAt(m)
+        b.put(m,12.22*s,base+1.79,.15,3.58,.15,0x512721)
+        b.put(m,11.82*s,base+3.38,1.12,.13,.15,0x512721)
+        b.put(m,11.43*s,base+2.94,.48,.66,.48,0xfffaf4,paper,drum)
+        for(const h of [2.57,3.30])b.put(m,11.43*s,base+h,.4,.09,.4,0x39211c,solid,drum)
+      }
+    }
     b.lod(650)
     for(let m=start;m<end;m+=8){
       for(const s of [-1,1])plant(b,m+rand()*5,s)
@@ -165,5 +183,5 @@ export function buildJapan(tar:T.Texture,fuji:T.Texture,sakura:T.Texture,cedar:T
     const m=japan.projectOntoTrial(camera.position.x,camera.position.z).meters
     petals.visible=blossom(m)
   }
-  return {japan:true,scene,sun,sunOffset,weather,prepare}
+  return {japan:true,scene,sun,sunOffset,weather,prepare,illuminate}
 }

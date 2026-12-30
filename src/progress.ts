@@ -1,5 +1,5 @@
 import { names,type Track } from './tracks.ts'
-import cars from './cars.json' with {type:'json'}
+import cars from './catalog.ts'
 
 export const stages=[
   {name:'First tracks',city:false,place:4,reward:2000},

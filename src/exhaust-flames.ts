@@ -59,7 +59,7 @@ const fragmentShader=`
   varying vec3 entry;
   varying vec3 eye;
   uniform sampler3D noiseField;
-  uniform float time, phase, power, velocity;
+  uniform float time, phase, power, velocity, wave;
   uniform vec2 radius;
   void main(){
     vec3 ray=normalize(entry-eye);
@@ -98,6 +98,7 @@ const fragmentShader=`
       }
       p+=ray*stepSize;
     }
+    energy=mix(energy,vec3(energy.r+.62*energy.b,.075*energy.b+.33*energy.g,energy.b*1.4),wave);
     energy*=stepSize*power*12.;
     float opacity=1.-exp(-energy.b*1.5);
     if(opacity<0.004)discard;
@@ -110,11 +111,11 @@ export function exhaustFlames(scene:T.Scene,glow:T.Texture,illuminate=true){
   const jets=new T.Group()
   jets.name=illuminate?'Nitro jets':'Rival nitro jets'
   const box=new T.BoxGeometry(0.64,0.64,1.8).translate(0,0,-0.9)
-  const noiseField={value:turbulence()},time={value:0},power={value:0},velocity={value:0}
+  const wave={value:0},noiseField={value:turbulence()},time={value:0},power={value:0},velocity={value:0}
   const slots=Array.from({length:4},(_,i)=>{
     const radius={value:new T.Vector2()}
     const flame=new T.Mesh(box,new T.ShaderMaterial({
-      uniforms:{noiseField,time,power,velocity,radius,phase:{value:1.723*i}},
+      uniforms:{noiseField,time,power,velocity,wave,radius,phase:{value:1.723*i}},
       vertexShader,fragmentShader,transparent:true,depthWrite:false
     }))
     flame.name='Exhaust flame'
@@ -158,17 +159,23 @@ export function exhaustFlames(scene:T.Scene,glow:T.Texture,illuminate=true){
       centre.z-=0.20
     }
   }
-  function draw(rig:T.Group,clock:number,speed:number,amount:number,rear:boolean){
+  function draw(rig:T.Group,clock:number,speed:number,amount:number,rear:boolean,shock=false){
     jets.visible=amount>0.005 && !rear
     jets.position.copy(rig.position)
     jets.quaternion.copy(rig.quaternion)
     time.value=clock
     power.value=amount
     velocity.value=Math.min(1,speed/85)
-    for(const {halo} of slots)halo.material.opacity=0.65*amount
+    wave.value=shock?1:0
+    for(const {flame,halo} of slots){
+      flame.scale.set(1,1,shock?1.55:1)
+      halo.material.color.setHex(shock?0xce43ff:0x208aff)
+      halo.material.opacity=(shock?.96:.65)*amount
+    }
     for(const [i,light] of lights.entries()){
       light.position.copy(sources[i]).applyQuaternion(rig.quaternion).add(rig.position)
-      light.intensity=slots[i].flame.visible?amount*(0.64+0.09*Math.sin(clock*42+i)):0
+      light.color.setHex(shock?0xb440ff:0x198aff)
+      light.intensity=slots[i].flame.visible?amount*(shock?2.7:1)*(0.64+0.09*Math.sin(clock*42+i)):0
     }
   }
   return {reset,draw,hide(){jets.visible=false}}

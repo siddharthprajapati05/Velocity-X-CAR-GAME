@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { buildCity } from './city.ts'
-import facades from './facades.jpg?url&inline'
-import shops from './shops.jpg?url&inline'
-import ads from './ads.jpg?url&inline'
-import retail from './retail.jpg?url&inline'
-import tree from './tree.png?url&inline'
-import asphalt from '../trial-assets/Textures/tarmac.jpg?url&inline'
+import facades from './facades.jpg?url'
+import shops from './shops.jpg?url'
+import ads from './ads.jpg?url'
+import retail from './retail.jpg?url'
+import tree from './tree.png?url'
+import asphalt from '../trial-assets/Textures/tarmac.jpg?url'
 
 export async function loadNewYork(renderer:T.WebGLRenderer){
   const loader=new T.TextureLoader()

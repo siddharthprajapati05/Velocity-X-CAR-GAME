@@ -44,6 +44,7 @@ export function createMenu(){
   const choices=new Map<Preview,number>()
   const dialog=el('controls') as HTMLDialogElement
   const maps=buttons('.mapGrid button')
+  const defaultMap=maps.find(button=>button.dataset.map==='alpine')??maps[0]
   const poster=el('mapPoster')
   const outline=el('mapOutline')
   const motion=window.matchMedia?.('(prefers-reduced-motion: no-preference)')
@@ -109,7 +110,7 @@ export function createMenu(){
     mapParent=page
     el('mapReturn').textContent=page==='home'?'Home':page==='garage'?'Garage':page==='modes'?'Game modes':page==='career'?'Career':previews[page].name
     setMode(id)
-    selectMap(maps[0])
+    selectMap(defaultMap)
     show('maps')
   }
   for(const item of maps){

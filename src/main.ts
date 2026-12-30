@@ -1,23 +1,18 @@
-import frontUrl from './driver-face.jpg?inline'
-import profileUrl from './driver-profile.jpg?inline'
-import { loadJapan } from './japan/load'
+import { configureGraphics, resolution } from './graphics.ts'
+import frontUrl from './driver-face.jpg'
+import profileUrl from './driver-profile.jpg'
 import { names, type Track } from './tracks'
-import { loadCaldera } from './caldera/load'
-import { loadHarbor } from './harbor/load'
-import { loadDesert } from './desert/load'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
 import { carSpecs } from './car-specs'
 import { createMenu } from './menu'
 import { createHomeDriver } from './home-driver'
-import { createTestDrive, type ReturnPage } from './test-drive'
+import type { createTestDrive, ReturnPage } from './test-drive'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { loadCar, release } from './models'
-import { loadNewYork } from './nyc/load'
-import { loadTrialCourse } from './trial-course'
+import { gridAssets, loadCar, release } from './models'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import cars from './cars.json' with { type: 'json' }
+import cars from './catalog.ts'
 import { createPainter, palette, paintShades, savedPaint, savePaint, type Paint, type Finish } from './paint'
 import './style.css'
 import './menu.css'
@@ -72,14 +67,26 @@ function garage() {
   controls.autoRotateSpeed = 2.1
   let current = -1
   let active: Awaited<ReturnType<typeof loadCar>> | undefined
-  let loading = false
+  let selection:AbortController|undefined
   let dirty = true
   const driver=createHomeDriver(scene,()=>{dirty=true})
-  const portraits=new T.TextureLoader()
-  const driverFace={front:portraits.load(frontUrl),profile:portraits.load(profileUrl)}
-  for(const map of Object.values(driverFace)){
-    map.colorSpace=T.SRGBColorSpace
-    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+  async function loadPortraits(){
+    const portraits=new T.TextureLoader()
+    const [front,profile]=await Promise.all([frontUrl,profileUrl].map(url=>portraits.loadAsync(url)))
+    for(const map of [front,profile]){
+      map.colorSpace=T.SRGBColorSpace
+      map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+    }
+    return {front,profile}
+  }
+  let portraits:ReturnType<typeof loadPortraits> | undefined
+  const courses={
+    japan:()=>import('./japan/load').then(m=>m.loadJapan(renderer)),
+    caldera:()=>import('./caldera/load').then(m=>m.loadCaldera(renderer)),
+    harbor:()=>import('./harbor/load').then(m=>m.loadHarbor(renderer)),
+    desert:()=>import('./desert/load').then(m=>m.loadDesert(renderer)),
+    'new-york':()=>import('./nyc/load').then(m=>m.loadNewYork(renderer)),
+    alpine:()=>import('./trial-course').then(m=>m.loadTrialCourse(renderer))
   }
   let showroomLamps:ReturnType<typeof vehicleLights> | undefined
   let lightsOn=true
@@ -150,6 +157,7 @@ function garage() {
   }
   void document.fonts.ready.then(fitTitle)
 
+  const graphics=configureGraphics(resize)
   let driving = false
   let openingTrial = false
   const drives=new Map<Track,ReturnType<typeof createTestDrive>>()
@@ -177,13 +185,16 @@ function garage() {
     try {
       test=drives.get(track)
       if(!test){
-        const circuit=track==='japan'?await loadJapan(renderer):track==='caldera'?await loadCaldera(renderer):track==='harbor'?await loadHarbor(renderer):track==='desert'?await loadDesert(renderer):track==='new-york'?await loadNewYork(renderer):await loadTrialCourse(renderer)
-        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit,driverFace)
+        portraits??=loadPortraits().catch(error=>{portraits=undefined;throw error})
+        const [{createTestDrive},circuit,driverFace]=await Promise.all([
+          import('./test-drive'),courses[track](),portraits
+        ])
+        test=createTestDrive(scene,(enabled,back)=>{switchLights(enabled);changeView(false,back)},circuit,driverFace,graphics)
         drives.set(track,test)
       }
       if (active === car) {
         el('menuStatus').textContent = ''
-        void test.start(current,car,race?{loadCar,release}:undefined,lightsOn,challenge)
+        void test.start(current,car,race?gridAssets():undefined,lightsOn,challenge)
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         changeView(true)
       }
@@ -225,13 +236,10 @@ function garage() {
     const { clientWidth:w, clientHeight:h } = canvas
     if(!w||!h)return
     introResolution=driving && !!test?.inIntro
-    const raceScale=track==='alpine'?1.5:Math.min(1.25,Math.sqrt(1900000/(w*h)))
-    // Bound the fill rate on Retina screens during the close-up, then
-    // return to the selected track's regular resolution for gameplay.
-    const scale=introResolution?Math.min(raceScale,Math.sqrt(1280000/(w*h))):raceScale
+    const scale=resolution(w,h,graphics.quality,introResolution)
     renderer.setPixelRatio(Math.min(devicePixelRatio,driving?scale:2))
     renderer.setSize(w,h,false)
-    if (driving) return
+    if (driving) return test?.invalidate()
     camera.setViewOffset(w,h,w*0.025,0,w,h)
     reset()
   }
@@ -243,16 +251,17 @@ function garage() {
     if(menu.page==='garage' && selected)nav.scrollLeft=selected.offsetLeft-(nav.clientWidth-selected.clientWidth)/2
   }
   window.addEventListener('resize',resize)
+  canvas.addEventListener('webglcontextrestored',resize)
   resize()
 
   // Finish a pending decode before starting the latest requested car.
   async function showSelected() {
-    if (loading) return
-    loading = true
+    if (selection) return
     while (!active) {
       const requested = current
+      selection=new AbortController()
       try {
-        const model = await loadCar(requested)
+        const model = await loadCar(requested,selection.signal)
         if (requested !== current) {
           release(model.car)
           continue
@@ -270,19 +279,20 @@ function garage() {
         el('menuStatus').textContent = ''
         reset()
       } catch (error) {
-        if (requested !== current) continue
+        if (selection.signal.aborted || requested !== current) continue
         console.error(error)
         el('menuStatus').textContent = 'Could not load this model. Select it again to retry.'
         break
       }
     }
-    loading = false
+    selection=undefined
   }
 
   function select(index:number) {
     const next = (index+cars.length)%cars.length
     if (current === next && active) return
     if (driving || openingTrial) return
+    if(current!==next)selection?.abort()
     showroomLamps?.dispose()
     showroomLamps=undefined
     painter?.dispose()

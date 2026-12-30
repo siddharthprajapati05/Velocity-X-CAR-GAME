@@ -1,3 +1,6 @@
+import { lateral, newRaceSkills, raceSkills, recordPhoto } from './race-skills.ts'
+import { award, checkPass } from './actions.ts'
+import { protectedCar, racerImpact } from './impact.ts'
 import { japan } from './japan/route.ts'
 import { advanceGlass,caldera,forks } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
@@ -7,7 +10,7 @@ import { japanPickups, calderaPickups, cityPickups, desertPickups, harborPickups
 import { activateNitro, bounce, contact, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
 import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
-import cars from './cars.json' with { type:'json' }
+import cars from './catalog.ts'
 
 const pool = ['koenigsegg-jesko','toyota-supra','bugatti-chiron','audi-r8','mclaren-p1','bmw-m3']
 const lanes = [-4.4, 0, 4.4]
@@ -27,6 +30,7 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
   const rivals = grid.map(({lane,progress,pace,kmh,changeDuration},i)=>{
     const index = cars.findIndex(car=>car.id===entrants[i])
     const run = newRun(entrants[i])
+    run.rival=true
     run.power = player.power*pace
     // Keep cornering grip competitive across the different player car presets.
     run.handling = Math.max(player.handling*0.97,Math.min(player.handling*1.03,run.handling))
@@ -35,12 +39,13 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
     return {slot:i,index,run,lap:newTrialRun(progress,playerLap.path,playerLap.traffic,playerLap.glass),lane,pace,delay:0.08+0.03*i,
       topSpeed:kmh/3.6,changeDuration,avoidance:0,fromOffset:lanes[lane],changeAt:-changeDuration,thinkAt:3.8+0.13*i}
   })
+  for(const rival of rivals)rival.lap.actions.broken=playerLap.actions.broken
   const field = [{run:player,lap:playerLap},...rivals]
   const bottles=playerLap.path===japan?japanPickups:playerLap.path===caldera?calderaPickups:playerLap.path===harbor?harborPickups:playerLap.path===desert?desertPickups:playerLap.path===manhattan?cityPickups:pickups
   const ticks=interval?Math.round(interval/STEP):0
   const elimination=ticks?{ticks,remaining:ticks,lastOut:'',elapsed:0}:undefined
   const refills=new Map<number,{ticks:number,lap:typeof playerLap}>()
-  return {player,rivals,field,elimination,bottles,taken:new Set<number>(),refills,restocked:new Set<number>(),
+  return {player,rivals,field,skills:newRaceSkills(),elimination,bottles,taken:new Set<number>(),refills,restocked:new Set<number>(),
     countdown:Math.round(3/STEP),waiting:true,place:field.length}
 }
 
@@ -69,14 +74,9 @@ function eliminationStep(race:Race){
   }
   if(last.run===player || !rivals.length){
     player.result={time:timer.elapsed*STEP,kmh:player.speed*3.6}
+    player.shockTicks=0
     player.boosting=false
   }else timer.remaining=timer.ticks
-}
-
-function lateral(entrant:Entrant) {
-  const line = entrant.lap.path.circuitPoint(entrant.lap.progress)
-  const {run} = entrant
-  return (run.x-line.x)*line.tangentZ-(run.distance-line.z)*line.tangentX
 }
 
 type Rival=Race['rivals'][number]
@@ -100,6 +100,20 @@ function clearLane(rival:Rival,offset:number,field:Entrant[]){
   return true
 }
 
+// Compare the available road after the merge. A slower car two places
+// ahead can make the apparently open side a poor overtaking choice.
+function passSpace(rival:Rival,offset:number,field:Entrant[]){
+  let room=100
+  for(const other of field){
+    if(other===rival || protectedCar(other.run) || other.lap.deck!==rival.lap.deck)continue
+    const gap=distance(other)-distance(rival)
+    if(gap<=0 || gap>130)continue
+    if(Math.abs(lateral(other)-offset)>2.5 && !('lane' in other && lanes[other.lane]===offset))continue
+    room=Math.min(room,gap+(other.run.speed-rival.run.speed)*(rival.changeDuration+.8))
+  }
+  return room
+}
+
 function chooseLane(rival:Rival,race:Race,ahead:Entrant|undefined){
   const {lap,run,lane}=rival
   // Stagger decisions and commit to a move instead of hunting between lanes.
@@ -111,7 +125,12 @@ function chooseLane(rival:Rival,race:Race,ahead:Entrant|undefined){
   const passing=ahead && run.speed>ahead.run.speed-.5
   const traffic=passingLine(lap,lanes[lane])!==lanes[lane]
   const choices:number[]=[]
-  if(passing || traffic)choices.push(lane+1,lane-1)
+  if(passing || traffic){
+    // Constant-speed predictions are unreliable while unwinding a turn.
+    if(lane===1 && Math.abs(run.steer)<.4 && !run.brakingNow && passSpace(rival,lanes[2],race.field)<24 && passSpace(rival,lanes[0],race.field)>32)
+      choices.push(0,2)
+    else choices.push(lane+1,lane-1)
+  }
   if(run.nitroTicks<NITRO_TICKS*.85){
     let nearest=Math.max(120,run.speed*2.8)
     let goal=-1
@@ -145,7 +164,7 @@ function chooseLane(rival:Rival,race:Race,ahead:Entrant|undefined){
 
 function driver(rival:Rival,race:Race):Input {
   const {run,lap} = rival
-  if (run.elapsed < rival.delay || run.result) return idle
+  if (run.crash || run.elapsed < rival.delay || run.result) return idle
   const {field}=race
   const deficit = distance(field[0])-distance(rival)
   const chase = Math.max(0,Math.min(1,(deficit-6)/42))
@@ -154,7 +173,15 @@ function driver(rival:Rival,race:Race):Input {
   for(const other of field){
     const gap=distance(other)-distance(rival)
     if(other===rival || gap<=0 || gap>Math.max(25,run.speed*.85) || Math.abs(other.lap.height-lap.height)>2)continue
-    if(Math.abs(lateral(other)-side)<2.45 && (!ahead || distance(other)<distance(ahead)))ahead=other
+    const separation=lateral(other)-side
+    // Anticipate a cut-in by projecting lateral motion on the local tangent.
+    let merging=false
+    if(other.run===race.player && gap<22 && Math.abs(separation)>=2.45 && other.lap.deck===lap.deck){
+      const p=lap.path.circuitPoint(other.lap.progress)
+      const cross=other.run.speed*Math.sin(other.run.heading-Math.atan2(p.tangentX,p.tangentZ))+other.run.slide
+      merging=separation*cross<0 && Math.abs(separation+cross*.45)<2.1
+    }
+    if((Math.abs(separation)<2.45 || merging) && (!ahead || distance(other)<distance(ahead)))ahead=other
   }
   chooseLane(rival,race,ahead)
   // The curb lane on the lower road belongs to ambient traffic.
@@ -200,7 +227,8 @@ function driver(rival:Rival,race:Race):Input {
 }
 
 function resolveContact({run:a,lap:la}:Entrant,{run:b,lap:lb}:Entrant) {
-  if(Math.abs(la.height-lb.height)>1.65)return false
+  if(protectedCar(a) || protectedCar(b) || Math.abs(la.height-lb.height)>1.65 ||
+      la.deck && lb.deck && la.deck!==lb.deck)return false
   const hit=contact(a,b)
   if (!hit) return false
   const {depth,nx,nz}=hit
@@ -210,7 +238,25 @@ function resolveContact({run:a,lap:la}:Entrant,{run:b,lap:lb}:Entrant) {
   b.x+=nx*separation
   b.distance+=nz*separation
 
-  bounce(a,a.heading,b,b.heading,hit)
+  if(!a.rival){
+    la.actions.blocked.set(b,a.elapsed+3)
+    racerImpact(a,b,hit)
+  }
+  bounce(a,a.heading,b,b.heading,hit,b.crash?.kind==='knockdown'?.18:.5)
+  if(b.crash){
+    award(a,la,'Knockdown',25)
+    // Divert the shunt into lift and roll rather than launching the rival
+    // down the straight faster than the car that struck it.
+    b.speed*=.68
+    b.slide*=.76
+    if(Math.abs(b.crash.hit.end)>.75){
+      const road=lb.path.circuitPoint(lb.progress)
+      const offset=(b.x-road.x)*road.tangentZ-(b.distance-road.z)*road.tangentX
+      const center=lb.path===manhattan?laneCenter(lb.progress,lb.deck):lb.deck*5.8
+      const side=Math.abs(offset-center)>2 ? Math.sign(center-offset) : Math.sign(b.crash.spinRate)
+      b.slide+=side*(8+5*b.crash.hit.strength)
+    }
+  }
   constrainToTrack(a,false,la)
   constrainToTrack(b,false,lb)
   return true
@@ -247,6 +293,7 @@ export function advanceRace(race:Race,input:Input) {
     return
   }
   const {player,field,rivals} = race
+  raceSkills(race,input)
   const traffic=field[0].lap.traffic
   if(traffic)advanceTraffic(traffic,field)
   const controls = [input,...rivals.map(rival=>driver(rival,race))]
@@ -271,12 +318,25 @@ export function advanceRace(race:Race,input:Input) {
     if (!touched) break
   }
   field.forEach(({run,lap},i)=>finishTrialStep(run,lap,prior[i],!!race.elimination))
-  const glass=field[0].lap.glass
-  if(glass)advanceGlass(glass,field,prior)
+  const lap=field[0].lap
+  for(const other of rivals){
+    if(other.lap.deck===lap.deck && !protectedCar(other.run) && !other.run.result)
+      checkPass(player,lap,other.run,other.lap.height)
+    else lap.actions.passes.delete(other.run)
+  }
+  const glass=lap.glass
+  if(glass){
+    advanceGlass(glass,field,prior)
+    if(glass.age===0 && glass.breaker===player)award(player,lap,'Glass gate',3)
+  }
   const hit=raceNitro(race)
   if(race.elimination)eliminationStep(race)
   else race.place = 1+rivals.filter(({run,lap})=>player.result
     ? run.result && run.result.time<player.result.time
     : run.result || lap.progress>field[0].lap.progress).length
+  if(player.result){
+    player.burstTicks=0
+    recordPhoto(race)
+  }
   return hit
 }

@@ -1,10 +1,10 @@
 import * as T from 'three'
-import asphalt from '../trial-assets/Textures/tarmac.jpg?url&inline'
-import cedars from './cedar.webp?url&inline'
-import hills from './hills.webp?url&inline'
-import horizon from './fuji.webp?url&inline'
-import blossom from './sakura.webp?url&inline'
-import shops from './shops.webp?url&inline'
+import asphalt from '../trial-assets/Textures/tarmac.jpg?url'
+import cedars from './cedar.webp?url'
+import hills from './hills.webp?url'
+import horizon from './fuji.webp?url'
+import blossom from './sakura.webp?url'
+import shops from './shops.webp?url'
 import { buildJapan } from './scene.ts'
 
 export async function loadJapan(renderer:T.WebGLRenderer){

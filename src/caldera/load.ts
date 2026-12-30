@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {buildCaldera} from './scene.ts'
-import asphalt from '../trial-assets/Textures/tarmac.jpg?url&inline'
-import stone from './basalt.jpg?url&inline'
-import lava from './magma.jpg?url&inline'
-import sky from './sky.jpg?url&inline'
+import asphalt from '../trial-assets/Textures/tarmac.jpg?url'
+import stone from './basalt.jpg?url'
+import lava from './magma.jpg?url'
+import sky from './sky.jpg?url'
 
 export async function loadCaldera(renderer:T.WebGLRenderer){
   const loader=new T.TextureLoader()

@@ -53,7 +53,7 @@ function road(b:District,start:number,end:number,material:T.Material){
   b.register(mesh,730,false)
 }
 
-function trackside(b:District,start:number,end:number,banners:T.Material[]){
+function trackside(b:District,start:number,end:number,banners:T.Material[],lamps:T.Material){
   b.lod(600)
   for(let m=start;m<end;m+=4){
     const bend=harbor.bends.find(a=>m>=a.start-32 && m<a.start+a.size)
@@ -63,6 +63,7 @@ function trackside(b:District,start:number,end:number,banners:T.Material[]){
       b.beam(point(m,edge,.89),point(m+4,edge,.89),.22,.19,0xc5ccce)
       b.put(m,edge,.51,.21,.68,.25,steel)
       if(m%12===0)b.put(m,11.21*s,.29,.04,.12,.55,white)
+      if(m%8===0)b.put(m,11.38*s,.83,.11,.095,6.7,s>0?0x23efff:0xff5379,lamps)
       if(bend && bend.turn!==s && m%12===0){
         b.put(m,edge,1.95,.18,1.9,3.5,0x111831)
         for(const tilt of [-1,1])b.put(m+.2,11.4*s,1.95+tilt*.34,.1,.26,1.23,0xffda49,solid,box,0,tilt*.69)
@@ -70,7 +71,7 @@ function trackside(b:District,start:number,end:number,banners:T.Material[]){
       if(m%80===0){
         b.put(m,12*s,4,.22,8,.22,steel)
         b.put(m,10.5*s,8,3.25,.16,.28,steel)
-        b.put(m,9.4*s,7.89,1.15,.09,.36,white)
+        b.put(m,9.4*s,7.87,1.15,.12,.36,white,lamps)
       }
     }
     if(m%800===0){
@@ -116,6 +117,43 @@ function docks(scene:T.Scene,b:District){
     b.put(m,68*s,10,3,1,6,orange)
     scene.add(containerYard(m,s))
   }
+}
+
+// Continuous light tubes hug the existing observation wheel. Drive the
+// animated bands from race time so they freeze with the other scenery.
+function promenade(scene:T.Scene){
+  const radiance={value:0},seconds={value:0}
+  const lamps=new T.MeshBasicMaterial({color:0xffffff})
+  lamps.name='Pier lamps'
+  const arc=new T.ShaderMaterial({
+    uniforms:{radiance,seconds},
+    vertexShader:`
+      varying float phase;
+      void main(){
+        phase=uv.x*6.2831853;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying float phase;
+      uniform float radiance,seconds;
+      void main(){
+        float t=phase*3.-seconds*.77;
+        vec3 neon=mix(vec3(1.,.044,.28),vec3(.02,.9,1.),smoothstep(-.45,.45,sin(t)));
+        gl_FragColor=vec4(neon*(.36+radiance*(1.5+pow(.5+.5*cos(t*5.),4.))),1.);
+        #include <colorspace_fragment>
+      }`
+  })
+  for(const radius of [38,52,56]){
+    const hoop=new T.Mesh(new T.TorusGeometry(radius,.49,5,128),arc)
+    hoop.position.set(86,62,381.34)
+    hoop.name='Observation wheel lighting'
+    scene.add(hoop)
+  }
+  return {lamps,illuminate:(night:number,time:number)=>{
+    radiance.value=night
+    seconds.value=time
+    lamps.color.setRGB(.64+night,.78+1.47*night,.92+2.5*night)
+  }}
 }
 
 function wheel(b:District){
@@ -209,12 +247,13 @@ export function buildHarbor(texture:T.Texture,sand:T.Texture,palm:T.Texture,spru
   sun.position.copy(sunOffset)
   const updateCoast=coast(scene,sand,palm,spruce)
   const surface=asphalt(texture)
+  const pier=promenade(scene)
   const signs=['NEON   HARBOR','PIER   02','OCEAN   BRIDGE','SOUTH   BEACH'].map(s=>sign(s,'#ffac58'))
   const sectors:{center:T.Vector3,show:(distance:number)=>void}[]=[]
   for(let m=0;m<3200;m+=200){
     const b=district(scene,harbor)
     road(b,m,m+200,surface.material)
-    trackside(b,m,m+200,signs)
+    trackside(b,m,m+200,signs,pier.lamps)
     sectors.push({center:point(m+100,0,0),show:b.finish()})
   }
   const port=district(scene,harbor)
@@ -225,5 +264,5 @@ export function buildHarbor(texture:T.Texture,sand:T.Texture,palm:T.Texture,spru
     for(const sector of sectors)sector.show(sector.center.distanceTo(camera.position)-100)
     surface.prepare(cars)
   }
-  return {harbor:true,scene,sun,sunOffset,weather:updateCoast,prepare}
+  return {harbor:true,scene,sun,sunOffset,weather:updateCoast,prepare,illuminate:pier.illuminate}
 }

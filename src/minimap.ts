@@ -1,3 +1,4 @@
+import { setText, setHidden } from './hud.ts'
 import { japan } from './japan/route.ts'
 import { caldera,gate,exit,forks as calderaForks,forkPoint,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
@@ -37,9 +38,6 @@ function move(node:Element,x:number,y:number) {
 type Pickup={position:{x:number,z:number},color:number}
 type Navigation={progress:number,yaw:number,overview:boolean,looping?:boolean,taken:ReadonlySet<number>}
 const degrees=180/Math.PI
-const setText=(node:Element,value:string)=>{
-  if(node.textContent!==value)node.textContent=value
-}
 
 // Draw the road once in world metres. Move the entire layer under the player
 // and project marker centres separately so the lightning bolts stay upright.
@@ -194,7 +192,7 @@ export function createMinimap(track:Track='alpine',items:Pickup[]=[]) {
       move(markers[i].lap,pos.x,pos.y)
       nearest=Math.min(nearest,Math.hypot(other.x-run.x,other.distance-run.distance))
     }
-    nearby.hidden=nearest>90
+    setHidden(nearby,nearest>90)
     if(nearby.hidden)return
 
     // The close-up faces forward with the player's car. Scale both axes

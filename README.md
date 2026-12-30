@@ -1,12 +1,25 @@
 # Velocity X Garage
 
-Open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. The game includes [model credits and licenses](public/models/cars/SOURCES.md) in its offline notices.
+For offline play, run `npm run build` and open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. The game includes [model credits and licenses](public/models/cars/SOURCES.md) in its offline notices.
+
+## Deploy the web game
+
+Run `npm ci --include=dev` and `npm run build:web` with Node.js 22.13 or newer. Use `npm run preview` to check the production site over HTTP. Publish only `dist/`. The standalone HTML is for offline play and is generated separately.
+
+| Host | Setup | Build | Publish directory |
+| --- | --- | --- | --- |
+| Vercel | Import the repository root containing [vercel.json](vercel.json) | `npm run build:web` | `dist` |
+| Render | Create a Blueprint from [render.yaml](render.yaml) or choose Static Site | `npm ci --include=dev && npm run build:web` | `dist` |
+
+Include all source modules, images, GLBs, notices, lockfile and root configuration files in the repository. Keep the original GLBs in `public/models/cars/`. The build losslessly compresses them into individually versioned files. The garage starts with one car. Circuit code and textures load when a drive opens. The first visit to a circuit or car still requires a download and local WebGL work.
+
+Both configurations cache content-hashed files under `/assets/` for a year. Leave `index.html` and `notices.txt` outside that rule so updates can reach returning players. Serve the generated `.bin` files as ordinary binary data. The game handles decompression. The static site needs no backend.
 
 ## Main menu
 
 **Home** shows your current car. Use the arrows to change it, **Garage** to customise it, or **Start game** to choose a mode. **Quick Play** and **Time Trial** both open **Choose map**, including from the home shortcuts. Press **Esc** to step back or open **Controls** for the key guide.
 
-Open **Maps** in the top navigation to preview all ten locations. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
+Open **Maps** in the top navigation to preview all ten locations. **Alpine Circuit** is selected each time the map picker opens. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
 
 Select **Career** from Home or Game modes to start a six-event season. For a solo score challenge, choose **Game modes → Drift Rush**. All twelve cars remain available outside Career.
 
@@ -15,6 +28,33 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 ## Starting a drive
 
 Races load the five opponents before the intro starts. At the start of each drive or retry, the driver opens the selected car’s door, climbs in and closes it. The camera then moves behind the car. Hold **W** or **↑** during the animation to launch a solo run or start the race countdown. The game clock and opponents wait for the animation to finish. Press **Enter** or click **Skip intro** to skip it. **Esc** pauses the animation.
+
+## Race graphics
+
+Press **Esc** during a drive and adjust **Race graphics**. Resume to see the full view. Settings apply across all six circuits and save in the browser when local storage is available.
+
+| Quality | Approximate race pixel cap | Effects |
+| --- | ---: | --- |
+| Low | 0.82 million | Lighter weather, lighting and colour grading. Disables bloom, extra mirror passes and motion blur |
+| Medium | 1.28 million | Adds bloom, track mirrors where available and optional speed blur |
+| High (default) | 1.92 million | Adds screen-space ambient occlusion, sun shafts, multisampling and live reflections |
+| Ultra | 3.60 million | Highest resolution cap, more particles, stronger edge smoothing and more shading samples |
+
+**Time of day** offers Daylight, Golden hour, Night or a 145-second cycle. **Weather** offers Clear, Storm or Dynamic, with weather fronts that build and fade. The cycle and dynamic weather are enabled by default. Clear keeps permanent scenery such as volcanic eruptions, cherry blossoms and existing puddles. Weather changes visibility and tyre spray without changing grip or race timing. Pause freezes the cycle. Restart resets its clock.
+
+Try Night and Storm in Japan for lantern reflections on the lake road, or take a rainy run through Neon Harbor past the illuminated wheel. New York has lit windows and wet streets, Alpine has blowing snow, Desert Mirage has windblown sand and Caldera Run has airborne ash. Tunnel cover reduces exterior weather. **Motion blur** controls peripheral speed streaking and the crash camera blur. The initial setting respects the device's reduced motion preference.
+
+The renderer uses a floating-point scene buffer where supported, with a standard colour buffer fallback. Live car and wet-road reflections sample a lower-resolution view of the previous frame. Offscreen scenery relies on the track's environment map and existing local mirrors.
+
+## Starting and overtaking
+
+In Quick Play, Career races and Elimination, hold **W** or **↑** to start the countdown. For a **perfect start**, tap **N** once when the marker reaches green in the final 0.4 seconds. Keep accelerating through GO for a 1.1-second boost. An early tap leaves you with a normal start.
+
+To catch a rival, stay directly behind them within 36 m at about 80 km/h or faster. Blue air trails and the **Slipstream** meter appear. Follow the same car for one second. When the trails turn green and **PULL OUT** appears, steer into a clear lane while holding the throttle for a **Slingshot** boost. Watch for rivals changing lanes to pass slower cars.
+
+Both boosts last up to 1.1 seconds and cost no nitro. Lifting off, braking or jumping ends the boost. Pressing **N** with charge available switches to regular nitro. Boosts do not stack.
+
+In Quick Play, finish within 0.25 seconds of a rival to see a **Photo finish** shot. The display shows the closest rival and how far ahead or behind you crossed. Career races report the margin on the event results screen. Elimination still decides each round by distance.
 
 ## Elimination
 
@@ -57,7 +97,7 @@ Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick
 
 ## Neon Harbor
 
-Choose **Quick Play → Neon Harbor → Start race** to race along the beach in daylight. The 3.2 km loop has eight turns, 37 nitro pickups and a cable-stayed bridge over the ocean. Follow the white road markings past the Ferris wheel and the container cranes. Shallow puddles dot the asphalt without affecting grip. Look for families under striped umbrellas among the palms and evergreens. The harbour has 29 vessels, including motor yachts by the starting straight and a 269 m cruise ship off the long bridge. Five crane yards hold stacks of corrugated freight containers.
+Choose **Quick Play → Neon Harbor → Start race** to race along the beach. The 3.2 km loop has eight turns, 37 nitro pickups and a cable-stayed bridge over the ocean. Follow the white road markings past the Ferris wheel and the container cranes. Shallow puddles dot the asphalt without affecting grip. Look for families under striped umbrellas among the palms and evergreens. The harbour has 29 vessels, including motor yachts by the starting straight and a 269 m cruise ship off the long bridge. Five crane yards hold stacks of corrugated freight containers.
 
 ## Caldera Run
 
@@ -98,7 +138,7 @@ Each car has its own saved paint in browser storage. If storage is blocked, the 
 
 ## New York
 
-Drive an 8 km lap through a fictional Manhattan at sunset. Leave Times Square, head through Midtown Tunnel, follow the waterfront and loop back through Battery Tunnel. The sector signs and streets are inspired by New York. This is a racing layout, with ten bends and two tunnels.
+Drive an 8 km lap through a fictional Manhattan. Leave Times Square, head through Midtown Tunnel, follow the waterfront and loop back through Battery Tunnel. The sector signs and streets are inspired by New York. This is a racing layout, with ten bends and two tunnels.
 
 | Fork | Choose a road | Merge |
 | --- | ---: | ---: |
@@ -133,7 +173,8 @@ Corner assistance uses the bend radius, car handling and available braking dista
 | H | Switch headlights on or off in the showroom and on track |
 | A / D or ← / → | Steer |
 | Space | Drift while steering at speed, or use alone as a handbrake |
-| N | Tap once to use stored nitro |
+| N | Tap on green for a perfect start during the countdown. While racing, tap to boost, then tap in the purple window for Shockwave |
+| Q / E | Queue a barrel roll / flat 360 on approach to a jump or early in the air |
 | C / Shift + C | Next / previous camera |
 | 1–5 | Chase, Offset, High, Hood, Bumper |
 | 6–9 | Low Chase, Roof, Fender, Drone |
@@ -169,6 +210,30 @@ Blue exhaust flames follow the tailpipe positions on each car. Their length and 
 
 A full gauge gives **6 seconds**. Pickups can extend an active boost up to the 100% limit. Solo pickups are single-use. In races, the first car with room in its tank takes the canister. It reappears once after 1.5 seconds if the car has moved clear. Rivals start empty and show blue exhaust flames while boosting. Restarting restores the pickups. Your nitro keeps accelerating through turns up to **350 km/h**. Steering assist stays on, and automatic corner braking resumes when the boost ends.
 
+### Shockwave and stunts
+
+Tap **N** to boost. When **TAP N NOW** appears, tap **N** again. The window opens 0.30 seconds after the first tap and closes at 0.70 seconds. You get one attempt per boost. Purple flames and speed trails signal Shockwave. It doubles the charge consumption for up to **1.6 seconds**, increases acceleration and makes knockdowns and smashing nearby props easier. The speed limit stays at 350 km/h. Any remaining charge continues as normal boost.
+
+Try **Time Trial → Alpine**. Accelerate and steer toward the turquoise arrows on the left. The first ramp ends at 115 m. When the ramp prompt appears, press **Q** for a barrel roll or **E** for a flat 360. You can also trigger a move early in the air if there is enough time to finish. Choose one stunt per jump. Straighten up for the landing to earn an extra 10%.
+
+| Action | Nitro earned |
+| --- | ---: |
+| Break a cone, crate, barricade or glass panel | 3% |
+| Pass close to a rival or traffic without contact | 5% |
+| Drift continuously | 5% per 25 m, up to 20% |
+| Perfect landing | 10% |
+| Flat 360 | 15% |
+| Barrel roll | 20% |
+| Knockdown | 25% |
+
+Rewards fill the same gauge as pickups, up to 100%. A barrel roll with a perfect landing earns 30%. Racers share breakable props, so only the first hit counts. Restart to restore them.
+
+### Knockdowns and wrecks
+
+Close quickly on a rival, make a hard side hit, or tap **N** and strike while boosting. **KNOCKDOWN** follows the rival for about 1.2 seconds at 30% speed. Keep steering during the shot. The camera returns to your selected view. Light contact leaves scuffs and can unsettle the car.
+
+A head-on collision, a severe hit, or landing upside down triggers **WRECKED**. After two seconds, your car returns to the same stretch of road facing forward. You have 1.5 seconds of protection while you accelerate. Pause freezes either sequence. **M** also mutes impacts.
+
 ### Drifting
 
 Reach **30 km/h**, then hold **Space** and steer with **A** or **D**. Keep **W** down to maintain speed, or ease off the gas to slow the slide. Release **Space** and straighten the wheels as you exit the bend. For the first right turn, try **W + D + Space** around the 230 m mark.
@@ -179,13 +244,13 @@ Engine, tyre and wind sounds run locally in Web Audio. Accelerating brings out t
 
 The garage and track raise each car’s upper body to increase total height by 15%. The Porsche 911 GT3 RS is 20% longer and the BMW M3 is 10% longer. Both cars retain their original wheel diameters. The original GLBs and thumbnail renders retain the source proportions.
 
-The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. The Porsche 911 GT3 RS measures 5.28 m and the BMW M3 measures 4.84 m in the game. All other cars measure 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The prototype uses simplified barrier contact and body lean.
+The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. The Porsche 911 GT3 RS measures 5.28 m and the BMW M3 measures 4.84 m in the game. All other cars measure 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The crash model uses estimated masses, normal impact speed, angular motion, gravity and a damped suspension. Panel dents and scratches are rendered on the car and clear on recovery or restart.
 
 - [Car models, attribution and sources](public/models/cars/SOURCES.md)
 - [Catalog and rotations](src/cars.json)
-- [Monochrome comparison render](Cars.png)
+- The full artwork archive includes the monochrome comparison render `Cars.png`.
 - [Race logic and opponents](src/race.ts)
-- [Driving parameters](src/driving.ts)
+- [Driving parameters](src/driving.ts) and [impact tuning](src/impact.ts)
 - [Winter scenery](src/circuit-scenery.ts), [road geometry](src/alpine-road.ts) and [texture sources](src/trial-assets/WINTER.md)
 
 ## Development
@@ -193,7 +258,8 @@ The track uses fixed-step arcade motion with steering assist, drag, barrier cont
 Use Node.js 22.13+ and npm. On a drive without symbolic link support, install with `npm ci --no-bin-links`. The scripts call the local tool files directly.
 
 - `npm run dev` starts Vite.
-- `npm run build` checks TypeScript, builds dist and regenerates the standalone HTML.
+- `npm run build:web` checks TypeScript and builds the hosted edition in `dist/`.
+- `npm run build` also regenerates the standalone HTML.
 - `npm test` compares the embedded models with the GLBs, decodes geometry, simulates races and drift challenges, checks career progression and saves, and exercises the menus, track and input handlers. Build before testing. The Node tests use image header checks and a stand-in for the browser renderer.
 
 [Third-party notices](THIRD_PARTY.txt) accompany this project. Check asset provenance and vehicle branding permissions before publishing.

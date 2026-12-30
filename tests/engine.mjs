@@ -140,3 +140,30 @@ test('brake noise follows speed and contact, and holding reverse drives the moto
   sound.update(-6,gas,false)
   assert.ok(friction.value>0)
 })
+
+test('metal strikes share the audio mute switch and stop on a reset',t=>{
+  const {sound,sources,gains}=mockAudio(t)
+  sound.strike(.85)
+  assert.ok(sources.at(-1).active)
+  assert.equal(gains.at(-1).value,.85)
+  const n=sources.length
+  sound.toggle()
+  sound.strike(1)
+  assert.equal(sources.length,n)
+  sound.stopImpacts()
+  assert.equal(sources.at(-1).active,false)
+  sound.stop()
+})
+
+test('Shockwave audio honours mute and stops on restart',t=>{
+  const {sound,sources}=mockAudio(t)
+  sound.shockwave()
+  assert.ok(sources.at(-1).active)
+  const n=sources.length
+  sound.toggle()
+  sound.shockwave()
+  assert.equal(sources.length,n)
+  sound.stopImpacts()
+  assert.equal(sources.at(-1).active,false)
+  sound.stop()
+})

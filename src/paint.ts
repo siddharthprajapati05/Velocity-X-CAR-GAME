@@ -164,3 +164,90 @@ export function savePaint(id:string,paint:Paint|null) {
   choices.set(id,paint)
   try { localStorage.setItem('vx.paint.'+id,JSON.stringify(paint)) } catch { /* Session only. */ }
 }
+
+// Bind only painted panels, including a custom garage finish. Keep the GLB
+// buffers untouched so repairs and garage transitions are lossless.
+export function damagePaint(rig:T.Group,car:T.Group,id:string,reflection?:{value:T.Texture|null}){
+  const inverse={value:new T.Matrix4()}
+  const dent={value:new T.Vector4()}
+  const materials=new Set<T.Material>()
+  car.traverse(node=>{
+    if(node instanceof T.Mesh && (node.material.name===panels[id] || node.material instanceof BodyPaint)){
+      materials.add(node.material)
+    }
+  })
+  const restore=Array.from(materials,material=>{
+    const compile=material.onBeforeCompile,key=material.customProgramCacheKey
+    const cache=key.call(material)+'-impact'
+    material.customProgramCacheKey=()=>cache
+    material.onBeforeCompile=function(shader,renderer){
+      compile.call(this,shader,renderer)
+      // Screen-space clearcoat uses the previous quarter-resolution scene.
+      // Keep the static environment probe where the ray leaves the viewport.
+      if(reflection){
+        shader.uniforms.coatScene=reflection
+        shader.fragmentShader='uniform sampler2D coatScene;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          vec3 viewRay=reflect(-normalize(vViewPosition),normal);
+          vec2 coatUV=vec2(.5)+viewRay.xy*vec2(.57,.64);
+          vec2 valid=smoothstep(vec2(.0),vec2(.14),min(coatUV,1.-coatUV));
+          float factor=valid.x*valid.y*smoothstep(-.4,.58,viewRay.z);
+          float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          vec3 coatColor=texture2D(coatScene,coatUV).rgb;
+          outgoingLight+=min(coatColor,vec3(1.6))*factor*(.085+.32*grazing)*(1.-roughnessFactor);
+          #include <opaque_fragment>`)
+      }
+      shader.uniforms.carInverse=inverse
+      shader.uniforms.carDent=dent
+      shader.vertexShader=`
+        uniform mat4 carInverse;
+        uniform vec4 carDent;
+        varying vec3 scuff;
+      `+shader.vertexShader.replace('#include <project_vertex>',`
+        scuff=vec3(0.0);
+        if(carDent.w>0.0){
+          mat4 localFrame=carInverse*modelMatrix;
+          vec3 pt=(localFrame*vec4(transformed,1.0)).xyz;
+          vec2 axis=normalize(carDent.xy);
+          vec2 delta=pt.xz-carDent.xy;
+          float along=dot(delta,vec2(axis.y,-axis.x));
+          float edge=dot(delta,axis);
+          float mask=smoothstep(-0.85,-0.18,edge)*(1.0-smoothstep(0.65,1.45,abs(along)));
+          float crease=sin(24.0*pt.y+along*3.0)*cos(along*9.0);
+          float crush=mask*carDent.z;
+          vec3 bend=vec3(-axis.x,0.0,-axis.y)*(0.31+0.09*crease);
+          bend.y=(0.16+0.11*crease)*smoothstep(0.12,0.7,pt.y);
+          transformed+=inverse(mat3(localFrame))*(bend*crush);
+          scuff=vec3(along,pt.y,mask*carDent.w);
+        }
+        #include <project_vertex>
+      `)
+      shader.fragmentShader='varying vec3 scuff;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        if(scuff.z>0.0){
+          float d=scuff.y-0.55+scuff.x*0.09+0.012*sin(scuff.x*12.0);
+          float cut=1.0-smoothstep(0.003,0.013,min(abs(d),min(abs(d+0.057),abs(d-0.029))));
+          float scar=(1.0-smoothstep(0.21,0.92,abs(scuff.x)))*scuff.z;
+          outgoingLight=mix(outgoingLight,vec3(0.046,0.035,0.031),scar*(1.0-smoothstep(0.04,0.27,abs(d))));
+          outgoingLight=mix(outgoingLight,vec3(0.56,0.63,0.68),scar*cut);
+        }
+        #include <opaque_fragment>
+      `)
+    }
+    material.needsUpdate=true
+    return ()=>{
+      material.onBeforeCompile=compile
+      material.customProgramCacheKey=key
+      material.needsUpdate=true
+    }
+  })
+  return {
+    update(run:import('./driving.ts').Run){
+      const hit=run.impact
+      if(!hit){dent.value.w=0;return}
+      rig.updateMatrix()
+      inverse.value.copy(rig.matrix).invert()
+      dent.value.set(hit.side,hit.end*run.halfLength,run.crash?.55+.45*hit.strength:0,
+        run.crash?1:Math.min(.85,.45+hit.strength))
+    },
+    dispose(){restore.forEach(reset=>reset())}
+  }
+}

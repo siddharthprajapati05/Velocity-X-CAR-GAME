@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { HALF_CAR } from './driving'
-import artwork from './home-driver-standing.webp?inline'
+import artwork from './home-driver-standing.webp'
 
 // Anchor the standing portrait at floor level in the fitted car's coordinates.
 export function createHomeDriver(scene:T.Scene, invalidate:()=>void){

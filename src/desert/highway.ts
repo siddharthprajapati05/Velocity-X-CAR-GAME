@@ -75,7 +75,7 @@ function pavement(map:T.Texture,sand:T.Texture){
     count.value=cars.length
     cars.forEach((car,i)=>poses[i].set(car.position.x,car.position.y,car.position.z,car.rotation.y))
     blend.value=0
-    if(!shade(m))return
+    if(camera.userData.lowGraphics || !shade(m))return
     mirrorView(camera,mirror)
     mirror.far=155
     mirror.updateProjectionMatrix()

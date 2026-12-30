@@ -1,3 +1,15 @@
+import { setClass, setHidden, setText } from './hud.ts'
+import { atmosphere } from './atmosphere.ts'
+import { readGraphics, type Graphics } from './graphics.ts'
+import { raceEffects } from './race-effects.ts'
+import { tapLaunch } from './race-skills.ts'
+import { actionCourse } from './action-course.ts'
+import { actionEffects, poseStunt } from './action-effects.ts'
+import { nextLip, queueTrick, rotationProgress } from './actions.ts'
+import { damagePaint } from './paint.ts'
+import { crashCamera, roadYaw, shutter } from './crash-camera.ts'
+import { crashEffects, poseCrash, suspension } from './crash-effects.ts'
+import { knockdownTicks, slowMotion, wreckTicks, type Impact } from './impact.ts'
 import { driverEntry, entryDuration } from './driver-entry.ts'
 import { japan, heightAt } from './japan/route.ts'
 import { caldera,cover as calderaCover,groundAt,gate,launches,elevation,forks as calderaForks,forkYaw,separation } from './caldera/route.ts'
@@ -16,12 +28,12 @@ import { sunshine } from './course.ts'
 import { engineSound } from './engine.ts'
 import * as T from 'three'
 import { driftEffects } from './drift-effects.ts'
-import { activateNitro, driftIntensity, frontWheelAngle, HALF_CAR, newRun, STEP } from './driving.ts'
+import { NITRO_TICKS, tapNitro, driftIntensity, frontWheelAngle, HALF_CAR, newRun, STEP } from './driving.ts'
 import { advanceRace, newRace, type Race } from './race.ts'
 import { cover, deckYaw, forks, span, ground, laneCenter, manhattan } from './nyc/route.ts'
-import { alpine, type Lap, advanceTrial, newTrialRun, roadHeight, TRIAL_START_Z } from './trial-route.ts'
+import { alpine, type Lap, advanceTrial, newTrialRun, recoveryPoint, roadHeight, TRIAL_START_Z } from './trial-route.ts'
 import { poseWheels, type Wheel } from './wheels.ts'
-import cars from './cars.json' with { type: 'json' }
+import cars from './catalog.ts'
 
 const el = (id:string)=>document.getElementById(id)!
 const views = ['Chase','Offset','High','Hood','Bumper','Low Chase','Roof','Fender','Drone'] as const
@@ -37,14 +49,15 @@ const followViews={
 type FollowView = keyof typeof followViews
 function followsCar(view:View):view is FollowView{return Object.hasOwn(followViews,view)}
 const viewKeys = views.map((_,i)=>'Digit'+(i+1))
-const driveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyH','KeyN','KeyM','Escape','KeyC','KeyB','KeyV',...viewKeys])
+const driveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyH','KeyN','KeyM','KeyQ','KeyE','Escape','KeyC','KeyB','KeyV',...viewKeys])
 type Model={car:T.Group,height:number,wheels?:readonly Wheel[]}
-type Assets={loadCar:(index:number)=>Promise<Model>,release:(car:T.Group)=>void}
-type Opponent={car:T.Group,rig:T.Group,lamps:ReturnType<typeof vehicleLights>,wheels?:readonly Wheel[]}
+type Assets={loadCar:(index:number,next?:number)=>Promise<Model>,cancel?:()=>void,release:(car:T.Group)=>void}
+type Opponent=Model & {rig:T.Group,lamps:ReturnType<typeof vehicleLights>,
+  paint:ReturnType<typeof damagePaint>,springs:ReturnType<typeof suspension>}
 export type ReturnPage='home'|'garage'|'career'|'drift'|'elimination'
 
 
-export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},driverFace?:{front:T.Texture,profile:T.Texture}) {
+export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,illuminate?:(night:number,time:number)=>void,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},driverFace?:{front:T.Texture,profile:T.Texture},graphics:Graphics=readGraphics()) {
   const {scene,sun,city}=circuit
   const dunes=circuit.desert
   const port=circuit.harbor
@@ -54,11 +67,19 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   const path=fuji?japan:volcanic?caldera:port?harbor:dunes?desert:city?manhattan:alpine
   const name=names[map]
   const shelter=(car:typeof run,lap:Lap)=>volcanic?calderaCover(lap.progress):port||fuji?0:dunes?shade(lap.progress):city?cover(lap.progress,lap.deck):tunnelCover(car.x,car.distance)
+  const world=atmosphere(scene,sun,map)
   const camera=new T.PerspectiveCamera(55,1,0.1,1200)
   const rig=new T.Group()
   scene.add(rig)
   const pressed=new Set<string>()
   const sound=engineSound()
+  const fragments=crashEffects(scene),direct=crashCamera(),blur=shutter()
+  const course=actionCourse(scene,path),vfx=actionEffects(scene),racing=raceEffects(scene)
+  const action=el('actionStatus'),actionTitle=el('actionTitle'),actionValue=el('actionValue')
+  const notice=el('crashNotice')
+  const seen=new WeakSet<Impact>()
+  let springs:ReturnType<typeof suspension>,paint:ReturnType<typeof damagePaint>
+  const recoveryRig=new T.Group()
   const surface=(x:number,z:number)=>terrain(groundStation(x,z,trialRun.deck).m,trialRun.deck).height
   const effects=driftEffects(scene,fuji?(x,z)=>heightAt(japan.projectOntoTrial(x,z).meters):volcanic?groundAt:port?()=>0:dunes?surface:city?(x,z)=>ground(path.projectOntoTrial(x,z).meters,trialRun.deck):roadHeight)
   const nitro=nitroEffects(scene,map)
@@ -129,14 +150,51 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
 
   function bestKey() {return current.id+(race?'-race':'-trial')}
 
+  function actionHUD(){
+    const a=trialRun.actions
+    const lip=nextLip(trialRun)
+    const pad=a.layout.pads.find(p=>p.m===lip)
+    const reward=a.noticeTicks>0
+    const wave=run.shockTicks>0
+    const jump=trialRun.airborne || lip!==undefined && run.speed>14
+    setHidden(action,paused || !run.started || !!run.crash || !!run.result ||
+      !(jump || wave || reward || a.pending))
+    if(action.hidden)return
+    let title='',value='',style=''
+    if(a.trick){
+      title=a.trick
+      value=Math.round(rotationProgress(a.rotation)*360)+'°'
+      style='stunt'
+    }else if(a.pending){
+      title=a.pending
+      value=pad?(pad.lane>0?'← LEFT':'RIGHT →')+' · '+Math.ceil(pad.m-trialRun.progress)+' m':'QUEUED'
+    }else if(wave && !reward){
+      title='Shockwave'
+      value='×2 BURN'
+      style='shock'
+    }else if(reward){
+      title=a.notice
+      const percent=Math.round(a.gain*100/NITRO_TICKS)
+      value=a.gain===0?'FULL':percent?'+'+percent+'%':'+<1%'
+      style='earned'
+    }else if(jump){
+      title=trialRun.airborne?'Airborne':(pad?(pad.lane>0?'← Left ramp':'Right ramp →'):'Jump')+' · '+Math.ceil(lip!-trialRun.progress)+' m'
+      value='Q  ROLL    E  360°'
+      style='hint'
+    }
+    setText(actionTitle,title)
+    setText(actionValue,value)
+    setClass(action,style)
+  }
+
   function updateHUD() {
     if(!finish.hidden)return
     const timer=race?.elimination
     if(timer && race){
       const last=race.place===race.field.length && run.started
-      el('knockout').className=last?'last':''
-      el('danger').textContent=last?'LAST PLACE':race.field.length===2?'FINAL DUEL':'NEXT OUT'
-      el('remaining').textContent=(Math.ceil(timer.remaining*STEP*10)/10).toFixed(1)+' s'
+      setClass(el('knockout'),last?'last':'')
+      setText(el('danger'),last?'LAST PLACE':race.field.length===2?'FINAL DUEL':'NEXT OUT')
+      setText(el('remaining'),(Math.ceil(timer.remaining*STEP*10)/10).toFixed(1)+' s')
       el('intervalBar').style.transform='scaleX('+timer.remaining/timer.ticks+')'
       const notice=timer.lastOut && (timer.ticks-timer.remaining)*STEP<2.5?timer.lastOut+' out':''
       if(el('knockoutNotice').textContent!==notice)el('knockoutNotice').textContent=notice
@@ -145,9 +203,10 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     if(dunes || volcanic)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})),navigation)
     else minimap(run,race?.rivals,navigation)
     nitro.hud(run)
+    actionHUD()
     const courseLength=Math.round(path.length)
     const meters=T.MathUtils.clamp(run.result?courseLength:trialRun.progress,0,courseLength)
-    distance.textContent=String(Math.floor(meters))
+    setText(distance,String(Math.floor(meters)))
     progress.style.transform='scaleX('+meters/courseLength+')'
     if(volcanic){
       const hint=el('nyFork')
@@ -161,72 +220,88 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         jump!==undefined?'Jump ramp   ·   '+Math.ceil(jump-meters)+' m':
         !fork?'':meters<fork.start?'←   Choose a side   ·   '+Math.ceil(fork.start-meters)+' m   →':
         (trialRun.deck===1?'Left':'Right')+'   ·   Merge in '+Math.ceil(fork.end-meters)+' m'
-      hint.hidden=paused || !run.started || !!run.result || !!timer || !message
-      if(!hint.hidden)hint.textContent=message
+      setHidden(hint,paused || !run.started || !!run.result || !!timer || !message)
+      if(!hint.hidden)setText(hint,message)
     }else if(dunes){
       const hint=el('nyFork')
       const fork=splits.find(a=>meters>=a-210 && meters<a+1000)
       const ramp=ramps.find(a=>meters>=a-200 && meters<a)
-      hint.hidden=paused || !run.started || !!run.result || (fork===undefined && !ramp)
+      setHidden(hint,paused || !run.started || !!run.result || (fork===undefined && !ramp))
       if(fork!==undefined){
         const [high,low]=fork===splits[0]?['Canyon Bridge','Gorge']:['Ridge','Oasis Village']
-        hint.textContent=meters<fork?'← '+high+'   ·   '+Math.ceil(fork-meters)+' m   ·   '+low+' →':
-          (trialRun.deck===1?high:low)+'   ·   Merge in '+Math.ceil(fork+1000-meters)+' m'
-      }else if(ramp)hint.textContent='Jump ramp   ·   '+Math.ceil(ramp-meters)+' m'
+        setText(hint,meters<fork?'← '+high+'   ·   '+Math.ceil(fork-meters)+' m   ·   '+low+' →':
+          (trialRun.deck===1?high:low)+'   ·   Merge in '+Math.ceil(fork+1000-meters)+' m')
+      }else if(ramp)setText(hint,'Jump ramp   ·   '+Math.ceil(ramp-meters)+' m')
     }else if(city){
       const hint=el('nyFork')
       const next=forks.find(a=>meters>=a-190 && meters<a+span)
-      hint.hidden=next===undefined || paused || !run.started
+      setHidden(hint,next===undefined || paused || !run.started)
       if(next!==undefined){
         const d=meters-next
-        hint.textContent=d<0?'← Skyway     ·     '+Math.ceil(-d)+' m     ·     Lower Rd →'
+        setText(hint,d<0?'← Skyway     ·     '+Math.ceil(-d)+' m     ·     Lower Rd →'
           :d>span-85?'Merge in '+Math.ceil(span-d)+' m'
-          :trialRun.deck===1?'Skyway   /   '+(d<298?'Ramp in '+Math.ceil(298-d)+' m':'Bridge'):'Lower Rd   /   Shortcut'
+          :trialRun.deck===1?'Skyway   /   '+(d<298?'Ramp in '+Math.ceil(298-d)+' m':'Bridge'):'Lower Rd   /   Shortcut')
       }
     }
-    clock.textContent=run.elapsed.toFixed(3)
-    speed.textContent=String(Math.round(Math.abs(run.speed)*3.6))
+    setText(clock,run.elapsed.toFixed(3))
+    setText(speed,String(Math.round(Math.abs(run.speed)*3.6)))
     const sliding=driftIntensity(run)>0
     const rush=trialRun.rush
-    drift.hidden=!rush && !sliding && run.driftScore<1
+    setHidden(drift,!rush && !sliding && run.driftScore<1)
     if(rush && challenge?.target){
-      el('combo').textContent='×'+rush.multiplier
-      el('callout').textContent=rush.noticeTime>0?rush.notice:run.driftScore>=challenge.target?'Target reached':'Drift Rush'
+      setText(el('combo'),'×'+rush.multiplier)
+      setText(el('callout'),rush.noticeTime>0?rush.notice:run.driftScore>=challenge.target?'Target reached':'Drift Rush')
       el('linkFill').style.transform='scaleX('+rush.remaining/linkTime+')'
     }
-    drift.className=sliding?'active':''
-    points.textContent=rush?numberText(run.driftScore):String(Math.floor(run.driftScore))
-    el('audioLabel').textContent=sound.label
-    el('lampLabel').textContent=headlights?'Lights on':'Lights off'
-    position.hidden=!race
-    if (race) position.textContent=places[race.place-1]+' / '+race.field.length
+    setClass(drift,sliding?'active':'')
+    setText(points,rush?numberText(run.driftScore):String(Math.floor(run.driftScore)))
+    setText(el('audioLabel'),sound.label)
+    setText(el('lampLabel'),headlights?'Lights on':'Lights off')
+    setHidden(position,!race)
+    if (race) setText(position,places[race.place-1]+' / '+race.field.length)
     const launch=race && !race.waiting && !race.countdown && run.elapsed<0.75
-    message.hidden=paused || (run.started && !run.result && !launch)
-    el('pauseKeys').hidden=!paused
+    setHidden(message,paused || (run.started && !run.result && !launch))
+    setHidden(el('pauseKeys'),!paused)
     if(paused){
       restartButton.disabled=loading || loadFailed
       return
     }
+    const staging=racing.staging(race)
     if (loadFailed) {
-      prompt.textContent='Could not load the grid'
-      score.textContent='Esc, then G to return to the garage'
+      setText(prompt,'Could not load the grid')
+      setText(score,'Esc, then G to return to the garage')
     } else if (loading && race) {
-      prompt.textContent='Loading grid'
-      score.textContent=opponents.length+' / '+race.rivals.length+' opponents'
+      setText(prompt,'Loading grid')
+      setText(score,opponents.length+' / '+race.rivals.length+' opponents')
     } else if (run.result) {
-      prompt.textContent=(race?places[race.place-1]+' place  ·  ':'')+run.result.time.toFixed(3)+' s'
-      score.textContent='Finish speed '+run.result.kmh.toFixed(1)+' km/h   ·   Esc, then R to retry'
+      setText(prompt,(race?places[race.place-1]+' place  ·  ':'')+run.result.time.toFixed(3)+' s')
+      setText(score,'Finish speed '+run.result.kmh.toFixed(1)+' km/h   ·   Esc, then R to retry')
     } else if (race && !race.waiting && (race.countdown || launch)) {
-      prompt.textContent=race.countdown ? String(Math.ceil(race.countdown*STEP)) : 'GO!'
-      score.textContent=race.countdown?'Hold W or ↑ for launch':name
+      setText(prompt,race.countdown ? String(Math.ceil(race.countdown*STEP)) : 'GO!')
+      setText(score,race.countdown?staging:name)
     } else if (!run.started) {
-      prompt.textContent=challenge?.target?'Drift Rush':race?name:'Time trial'
-      score.textContent=race?'Hold W or ↑ to start the countdown':'Hold W or ↑ to launch'
+      setText(prompt,challenge?.target?'Drift Rush':race?name:'Time trial')
+      setText(score,race?'Hold W or ↑ to start the countdown':'Hold W or ↑ to launch')
     }
+  }
+
+  function resetCrash(){
+    notice.hidden=true
+    action.hidden=true
+    racing.reset()
+    vfx.reset()
+    course.reset()
+    fragments.reset()
+    blur.reset()
+    sound.stopImpacts()
+    springs()
+    for(const other of opponents)other.springs()
   }
 
   function restart() {
     endEntry()
+    resetCrash()
+    world.reset()
     const car=rig.children[0] as T.Group
     if(car.children.length){
       entry=driverEntry(rig,car,current.id,height,driverFace?.front,driverFace?.profile)
@@ -265,8 +340,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   // the remaining queue, including an in-flight model from a previous race.
   async function loadGrid(grid:Race,models:Assets) {
     try {
-      for (const rival of grid.rivals) {
-        const {car,wheels}=await models.loadCar(rival.index)
+      for (const [i,rival] of grid.rivals.entries()) {
+        const {car,wheels,height}=await models.loadCar(rival.index,grid.rivals[i+1]?.index)
         if (grid!==race) {
           models.release(car)
           return
@@ -278,10 +353,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         group.add(car)
         reflectVehicle(car)
         scene.add(group)
-        opponents.push({car,rig:group,wheels,lamps:vehicleLights(group,groupCar.id)})
+        opponents.push({car,rig:group,wheels,height,lamps:vehicleLights(group,groupCar.id),
+          paint:damagePaint(group,car,groupCar.id,world.reflection),springs:suspension(wheels)})
         if(entry)updateHUD()
       }
     } catch(error) {
+      models.cancel?.()
       if(grid===race) {
         console.error(error)
         loadFailed=true
@@ -329,6 +406,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     el('trackLength').textContent=String(Math.round(path.length))
     reflectVehicle(model.car)
     rig.add(model.car)
+    springs=suspension(playerWheels)
+    paint=damagePaint(rig,model.car,current.id,world.reflection)
     lamps=vehicleLights(rig,current.id,true)
     restart()
     if (race && assets) return loadGrid(race,assets)
@@ -336,6 +415,9 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
 
   function stop(back:ReturnPage='garage') {
     endEntry()
+    resetCrash()
+    world.dispose()
+    paint.dispose()
     if(paused)closePause()
     finish.hidden=true
     if(city || dunes || volcanic)el('nyFork').hidden=true
@@ -344,11 +426,13 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     pressed.clear()
     race=undefined
     for (const opponent of opponents) {
+      opponent.paint.dispose()
       opponent.lamps.dispose()
       scene.remove(opponent.rig)
       assets?.release(opponent.car)
     }
     opponents.length=0
+    assets?.cancel?.()
     assets=undefined
     poseWheels(playerWheels,0,0)
     playerWheels=undefined
@@ -359,10 +443,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   function pause() {
     if(paused || !finish.hidden)return
     sound.pause()
+    notice.hidden=true
     paused=true
+    invalidate()
     pressed.clear()
     tapSteps=0
-    remainder=0
+    if(!crashTarget())remainder=0
     updateHUD()
     pauseMenu.showModal()
     if(!challenge)el('resumeDrive').focus()
@@ -380,6 +466,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   }
   function key(event:KeyboardEvent) {
     const code=event.code
+    if(paused && code!=='Escape' && ((event.target as Element|null)?.tagName==='SELECT' || (event.target as Element|null)?.tagName==='INPUT'))return
     if(paused && event.type==='keydown' && !event.metaKey && !event.ctrlKey && !event.altKey){
       if(code==='Space' && event.target instanceof HTMLButtonElement)return
       if(code==='KeyR' || code==='KeyG' || code==='Home'){
@@ -428,7 +515,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       headlights=!headlights
       updateHUD()
     } else if (code==='KeyN') {
-      if(!entry && !paused && !loading && !loadFailed) activateNitro(run)
+      if(!entry && !paused && !loading && !loadFailed){
+        if(race?.countdown)tapLaunch(race)
+        else tapNitro(run)
+      }
+    } else if(code==='KeyQ' || code==='KeyE'){
+      if(!entry && !paused && !loading && !loadFailed)queueTrick(run,trialRun,code==='KeyQ'?'Barrel roll':'Flat 360')
     } else if (code==='KeyM') {
       sound.toggle()
       updateHUD()
@@ -466,15 +558,45 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       return
     }
     const z=car.distance
-    const y=path!==alpine?lap.height:roadHeight(car.x,z)
+    const y=lap.height+(path===alpine?roadHeight(car.x,z):0)
     const dx=Math.sin(car.yaw)
     const dz=Math.cos(car.yaw)
-    const pitch=path!==alpine?lap.pitch:-Math.atan2(roadHeight(car.x+dx,z+dz)-roadHeight(car.x-dx,z-dz),2)
+    const pitch=path!==alpine || lap.height>0?lap.pitch:-Math.atan2(roadHeight(car.x+dx,z+dz)-roadHeight(car.x-dx,z-dz),2)
     body.position.set(car.x,y+0.007,z)
     body.rotation.set(pitch-T.MathUtils.clamp(car.acceleration*0.0013,-0.018,0.016),car.yaw+deckYaw(lap),car.roll,'YXZ')
   }
 
-  function renderGrid() {
+  function crashTarget(){
+    if(run.result)return
+    if(run.crash)return {rig,run,lap:trialRun,height,crash:run.crash}
+    if(!race || !run.knockdownLock)return
+    for(const rival of race.rivals){
+      const crash=rival.run.crash
+      if(crash && crash.ticks<knockdownTicks){
+        const model=opponents[rival.slot]
+        return {rig:model.rig,run:rival.run,lap:rival.lap,height:model.height,crash}
+      }
+    }
+  }
+
+  function damage(body:T.Group,car:typeof run,h:number,dt:number,lap:Lap){
+    const hit=car.impact
+    if(hit && !seen.has(hit)){
+      seen.add(hit)
+      fragments.burst(body,car,lap.airborne)
+      sound.strike(car.crash?.72+.28*hit.strength:Math.min(.33,.09+hit.strength*.45))
+    }
+    if(car.crash){
+      if(car.crash.ticks<100 && dt>0)fragments.plume(body,car,dt)
+      const extra=remainder*slowMotion
+      const heading=body.rotation.y+car.heading-car.yaw
+      body.position.x+=extra*(car.speed*Math.sin(heading)+car.slide*Math.cos(heading))
+      body.position.z+=extra*(car.speed*Math.cos(heading)-car.slide*Math.sin(heading))
+      poseCrash(body,car,h,extra)
+    }
+  }
+
+  function renderGrid(dt:number) {
     if (!race) return
     for (const [i,opponent] of opponents.entries()) {
       const rival=race.rivals.find(r=>r.slot===i)
@@ -485,13 +607,26 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       }
       const other=rival.run
       positionCar(opponent.rig,other,rival.lap)
+      damage(opponent.rig,other,opponent.height,dt,rival.lap)
+      opponent.paint.update(other)
+      opponent.springs(other)
       nitro.drawRival(i,other,opponent.rig)
-      opponent.lamps.update(true,other.brakingNow,shelter(other,rival.lap))
+      opponent.lamps.update(!other.crash,other.brakingNow,shelter(other,rival.lap))
       poseWheels(opponent.wheels,frontWheelAngle(other),other.wheelTravel)
     }
   }
 
+  let pausedFrame=''
+  function invalidate(){pausedFrame=''}
   function frame(renderer:T.WebGLRenderer,dt:number,aspect:number) {
+    // A paused frame can still change while opponents load, on resize, or
+    // when a player adjusts the camera, lights or graphics in the menu.
+    if(paused){
+      const key=[aspect,viewIndex,headlights,opponents.length,loading,!!entry,
+        graphics.quality,graphics.lighting,graphics.weather,graphics.motion].join('/')
+      if(pausedFrame===key)return
+      pausedFrame=key
+    }
     const left=pressed.has('KeyA')||pressed.has('ArrowLeft')
     const right=pressed.has('KeyD')||pressed.has('ArrowRight')
     const input={
@@ -500,6 +635,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       handbrake:pressed.has('Space'),
       steer:0
     }
+    let simulated=0
     if (!paused) {
       if(entry){
         // Decoding the other five GLBs can block the main thread. Start the
@@ -511,13 +647,25 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         if(entryTime>=entryDuration || loadFailed)endEntry()
       }else if (!loading && !loadFailed && !(race?.elimination && run.result)) remainder+=dt
       const finished=!!run.result
+      // Budget wall time per fixed physics tick. A hit partway through
+      // a display frame immediately changes the cost of the next tick.
       while(remainder>=STEP) {
+        const cost=crashTarget()?STEP/slowMotion:STEP
+        if(remainder+1e-10<cost)break
+        const wreck=run.crash
+        const air=trialRun.airborne
         input.steer=left||right ? Number(left)-Number(right) : tapSteps>0 ? tap : 0
         if (tapSteps>0) tapSteps--
         if (race) nitro.step(run,advanceRace(race,input))
         else {
           advanceTrial(run,trialRun,input)
           nitro.soloStep(run,trialRun.progress)
+        }
+        if(air && !trialRun.airborne && !run.crash)sound.strike(.28)
+        if(wreck && !run.crash){
+          cameraYaw=roadYaw(trialRun)
+          cameraRoll=0
+          tapSteps=0
         }
         if(trialRun.glass?.age===0){
           const volume=1-Math.min(1,Math.abs(gate-trialRun.progress)/170)
@@ -528,7 +676,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         const turn=volcanic?forkYaw(trialRun.progress,trialRun.deck):dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun)
         cameraYaw+=(run.heading+turn-cameraYaw)*(1-Math.exp(-8*STEP))
         cameraRoll+=(run.roll*0.28-cameraRoll)*(1-Math.exp(-7*STEP))
-        remainder-=STEP
+        remainder=Math.max(0,remainder-cost)
+        simulated+=STEP
       }
       if (!finished && run.result) {
         if(!challenge?.target && !challenge?.interval)bestTimes.set(bestKey(),Math.min(bestTimes.get(bestKey())??Infinity,run.result.time))
@@ -537,14 +686,29 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       }
       if(race?.elimination && run.result){
         if(!finished)sound.pause()
-      }else if(!entry)el('gear').textContent=sound.update(run.speed,input,!!run.result,driftIntensity(run),run.boosting,{
+      }else if(!entry)setText(el('gear'),sound.update(run.speed,input,!!run.result || !!run.crash,driftIntensity(run),run.boosting || run.burstTicks>0,{
         brakingNow:run.brakingNow,airborne:trialRun.airborne
-      })
+      }))
       if(!entry)updateHUD()
     }
-    renderGrid()
+    const target=crashTarget()
+    const cover=shelter(run,trialRun)
+    const visualTime=paused?0:target?dt*slowMotion:dt
+    const env=world.update(graphics,visualTime,cover)
+    circuit.illuminate?.(env.night+env.dusk*.36,world.clock)
+    renderGrid(simulated)
     positionCar(rig,run,trialRun)
-    lamps.update(headlights,run.brakingNow,shelter(run,trialRun))
+    springs(run)
+    if(!run.crash)poseStunt(rig,trialRun,height,springs,run)
+    racing.draw(race,rig,opponents,!!target || paused || !!entry)
+    const hit=course.draw(run,trialRun,simulated)
+    if(hit>0 && !paused)sound.strike(hit)
+    const fx=vfx.draw(rig,run,trialRun,simulated,!!target)
+    if(fx.start && !paused)sound.shockwave()
+    damage(rig,run,height,simulated,trialRun)
+    paint.update(run)
+    fragments.draw(simulated)
+    lamps.update(headlights && !run.crash,run.brakingNow,Math.max(cover,env.night,env.storm*.58))
     poseWheels(playerWheels,frontWheelAngle(run),run.wheelTravel)
     sun.target.position.copy(rig.position)
     sun.position.copy(sun.target.position).add(circuit.sunOffset??sunshine)
@@ -555,8 +719,40 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       cameraName.textContent=view
       el('cameraIndex').textContent=view==='Rear'?'B':String(viewIndex+1)
     }
-    const extraFov=nitro.draw(run,rig,view==='Rear')
-    placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,trialRun,run.halfLength)
+    const aerial=trialRun.actions.trick?Math.sin(trialRun.actions.rotation*Math.PI):0
+    const extraFov=nitro.draw(run,rig,view==='Rear')+fx.widen+8*aerial
+    if(run.crash && run.crash.ticks>wreckTicks*.5){
+      const p=recoveryPoint(run,trialRun)
+      const yaw=Math.atan2(p.tangentX,p.tangentZ)
+      positionCar(recoveryRig,{...run,x:p.x,distance:p.z,yaw,roll:0,acceleration:0},trialRun)
+      placeDrivingCamera(camera,view,recoveryRig,roadYaw(trialRun),0,0,height,0,trialRun,run.halfLength)
+    }else if(run.crash){
+      positionCar(recoveryRig,run,trialRun)
+      const speed=Math.min(1,Math.abs(run.crash.hit.speed)/65)
+      placeDrivingCamera(camera,view,recoveryRig,cameraYaw,cameraRoll,speed,height,extraFov,trialRun,run.halfLength)
+    }else placeDrivingCamera(camera,view,rig,cameraYaw,cameraRoll,ratio,height,extraFov,trialRun,run.halfLength)
+    if(!target && followsCar(view)){
+      if(aerial){
+        camera.rotateZ(aerial*.065*trialRun.actions.sign)
+        camera.translateZ(aerial*1.25)
+      }
+      if(trialRun.actions.landing){
+        const t=(42-trialRun.actions.landing)*STEP
+        camera.rotateX(.042*Math.exp(-12*t)*Math.sin(34*t))
+      }
+    }
+    const shot=target && direct(camera,target.rig,target.height,target.lap,target.crash,remainder*slowMotion/STEP)
+    setHidden(notice,!shot || paused)
+    if(shot && target){
+      const wreck=target.crash.kind==='wreck'
+      const title=wreck?'WRECKED':'KNOCKDOWN'
+      if(notice.textContent!==title){
+        notice.textContent=title
+        notice.className=wreck?'wreck':''
+      }
+      notice.style.opacity=String(shot.weight)
+      notice.style.transform='translateX(-50%) skewX(-12deg) scale('+(1+.28*shot.kick)+')'
+    }
     const age=trialRun.glass?.breaker===run?trialRun.glass.age:-1
     if(age>=0 && age<.4){
       const kick=Math.exp(-11*age)
@@ -571,7 +767,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       placeChaseCamera(camera,rig.position.x,rig.position.z,cameraYaw+angle,0,height,'Chase',trialRun)
       camera.setViewOffset(aspect,1,-aspect*T.MathUtils.clamp((aspect-1)*.26,0,.19),0,aspect,1)
     }else if(camera.view?.enabled)camera.clearViewOffset()
-    if (!paused) circuit.weather?.(dt)
+    racing.finish(camera,race,opponents,rig,paused?0:dt,!!challenge)
+    if (!paused) circuit.weather?.(visualTime)
     const clipping=renderer.localClippingEnabled
     const shadowUpdates=sun.shadow.autoUpdate
     if(entry){
@@ -582,8 +779,13 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       if(shadowsReady)sun.shadow.autoUpdate=false
     }
     try {
-      circuit.prepare?.(renderer,camera,[rig,...opponents.filter(o=>o.rig.visible).map(o=>o.rig)],trialRun)
-      renderer.render(scene,camera)
+      const field=[rig,...opponents.filter(o=>o.rig.visible).map(o=>o.rig)]
+      camera.userData.lowGraphics=graphics.quality==='low'
+      circuit.prepare?.(renderer,camera,field,trialRun)
+      if(renderer.extensions){
+        world.draw(renderer,camera,field,graphics,env,Math.abs(run.speed),trialRun.airborne || !!run.crash,simulated)
+      }else renderer.render(scene,camera)
+      if(shot && graphics.motion && graphics.quality!=='low')blur.draw(renderer,shot)
       if(entry)shadowsReady=true
     } finally {
       sun.shadow.autoUpdate=shadowUpdates
@@ -591,7 +793,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     }
   }
 
-  return {start,key,pause,frame,get inIntro(){return !!entry}}
+  return {start,key,pause,frame,invalidate,get inIntro(){return !!entry}}
 }
 
 export function placeDrivingCamera(camera:T.PerspectiveCamera,view:View,rig:T.Group,yaw:number,roll:number,ratio:number,height:number,extraFov=0,lap?:Lap,halfLength=HALF_CAR) {
@@ -667,7 +869,8 @@ export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,ya
   }
   if(lap?.path===japan){
     const ahead=aim??(view==='Chase'?4:5)
-    camera.position.set(eyeX,heightAt(line.meters)+above,eyeZ)
+    const rise=lap.actions.padFlight || lap.actions.padLift?lap.height-heightAt(lap.progress):0
+    camera.position.set(eyeX,heightAt(line.meters)+above+rise,eyeZ)
     // Keep the summit below the lap counter, including for taller cars.
     const target=view==='Chase'?above-1.48:.55
     camera.lookAt(x+forwardX*ahead,lap.height+target-Math.sin(lap.pitch)*ahead,z+forwardZ*ahead)
@@ -680,7 +883,7 @@ export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,ya
     camera.lookAt(x+forwardX*ahead,y+.35-Math.sin(lap.pitch)*ahead,z+forwardZ*ahead)
     return
   }
-  const y=lap?.path===harbor?0:roadHeight(x,z)
+  const y=(lap?.height??0)+(lap?.path===harbor?0:roadHeight(x,z))
   const lift=lap?.path===harbor?0:Math.max(0,roadHeight(eyeX,eyeZ)-y)
   camera.position.set(eyeX,y+above+lift,eyeZ)
   const lookAhead=aim??(view==='Chase'?1.6:4)

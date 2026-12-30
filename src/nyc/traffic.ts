@@ -1,3 +1,4 @@
+import { trafficImpact, protectedCar } from '../impact.ts'
 import { bounce, contact, HALF_CAR, STEP, type Run } from '../driving.ts'
 import type { Lap } from '../trial-route.ts'
 import { bridge, deckYaw, forkAt, forks, ground, laneCenter, manhattan, span } from './route.ts'
@@ -95,20 +96,24 @@ export function advanceTraffic(traffic:Traffic,field:Racer[]){
 // Traffic follows a fixed route, so clear the overlap on the racer side.
 // The rebound moves both cars on subsequent steps.
 export function trafficContact(run:Run,lap:Lap){
-  if(!lap.traffic || run.result)return false
+  if(!lap.traffic || run.result || protectedCar(run))return false
   for(const car of lap.traffic.cars){
     if(Math.abs(car.x-run.x)>6 || Math.abs(car.distance-run.distance)>6 ||
       !sameRoad(car,lap) || Math.abs(car.y-lap.height)>1.65)continue
     const turn=deckYaw(lap)
     const hit=contact({x:run.x,distance:run.distance,yaw:run.yaw+turn,halfLength:run.halfLength},car)
     if(!hit)continue
+    if(!run.rival)lap.actions.blocked.set(car,run.elapsed+3)
     const {nx,nz,depth}=hit
     run.x-=nx*(depth+.001)
     run.distance-=nz*(depth+.001)
     const closing=bounce(run,run.heading+turn,car,car.yaw,hit,0.1)
+    const sin=Math.sin(car.yaw),cos=Math.cos(car.yaw)
+    const normal={nx:nx*Math.cos(turn)-nz*Math.sin(turn),nz:nz*Math.cos(turn)+nx*Math.sin(turn)}
+    trafficImpact(run,normal,closing,nx*sin+nz*cos<-.55)
+    if(run.crash)return true
     // A square rear hit would otherwise pin the racer behind slowing
     // traffic. Glance off toward the nearer side, or open road if centred.
-    const sin=Math.sin(car.yaw),cos=Math.cos(car.yaw)
     if(closing>4 && nx*sin+nz*cos>0.9){
       const offset=(run.x-car.x)*cos-(run.distance-car.distance)*sin
       const center=laneCenter(car.m,lap.deck)

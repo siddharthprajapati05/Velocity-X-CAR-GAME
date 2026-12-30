@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { buildDesert } from './scene.ts'
-import sand from './sand.jpg?url&inline'
-import stone from './stone.jpg?url&inline'
-import horizon from './horizon.jpg?url&inline'
-import palm from './palm.png?url&inline'
-import market from './market.jpg?url&inline'
-import asphalt from '../trial-assets/Textures/tarmac.jpg?url&inline'
+import sand from './sand.jpg?url'
+import stone from './stone.jpg?url'
+import horizon from './horizon.jpg?url'
+import palm from './palm.png?url'
+import market from './market.jpg?url'
+import asphalt from '../trial-assets/Textures/tarmac.jpg?url'
 
 export async function loadDesert(renderer:T.WebGLRenderer){
   const loader=new T.TextureLoader()

@@ -150,15 +150,15 @@ dialog dd{text-align:right;font-weight:760}
 @media(max-width:420px){.tools button{padding:0 8px}}
 
 /* Track artwork shared by Maps and Career */
-.summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg?inline')}
+.summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg')}
 [data-map=new-york]{--scene:url('./map-previews/new-york.jpg')}
-[data-map=japan]{--scene:url('./map-previews/japan-sakura.jpg?inline')}
+[data-map=japan]{--scene:url('./map-previews/japan-sakura.jpg')}
 [data-map=london]{--scene:url('./map-previews/london.jpg')}
 [data-map=paris]{--scene:url('./map-previews/paris.jpg')}
 [data-map=dubai]{--scene:url('./map-previews/dubai.jpg')}
 [data-map=rio]{--scene:url('./map-previews/rio.jpg')}
-[data-map=caldera]{--scene:url('./map-previews/caldera.jpg?inline')}
-[data-map=desert]{--scene:url('./map-previews/desert.jpg?inline')}
+[data-map=caldera]{--scene:url('./map-previews/caldera.jpg')}
+[data-map=desert]{--scene:url('./map-previews/desert.jpg')}
 [data-map=japan]{--horizon:20%}
 [data-map=alpine]{--horizon:36%}
 .mapPoster,.mapGrid button{position:relative;isolation:isolate;overflow:hidden;color:white;background-color:#12161d;border-radius:12px}
@@ -346,5 +346,5 @@ dialog dd{text-align:right;font-weight:760}
  .careerPoster>svg{width:28px;height:28px}
 }
 
-[data-page=elimination] .summary,[data-map=harbor]{--scene:url('./map-previews/harbor-day.jpg?inline')}
+[data-page=elimination] .summary,[data-map=harbor]{--scene:url('./map-previews/harbor-day.jpg')}
 [data-page=elimination] .summary:before{opacity:1;filter:none}

@@ -1,10 +1,13 @@
+import { actionStep, award, breakProps, newActions, padStep, rotationProgress } from './actions.ts'
+import { advanceImpact, landingImpact, railImpact, wreckTicks } from './impact.ts'
+import { harbor } from './harbor/route.ts'
 import { japan, heightAt, pitchAt } from './japan/route.ts'
 import { advanceCaldera,advanceGlass,caldera,followCalderaFork,freshGlass } from './caldera/route.ts'
 import { altitude, constrainDesert, desert } from './desert/route.ts'
 import { scoreRush, type Rush } from './rush.ts'
 import { createPath, type Path } from './path.ts'
 import { advanceTraffic, newTraffic, trafficContact } from './nyc/traffic.ts'
-import { manhattan, followFork, updateAltitude, type Deck } from './nyc/route.ts'
+import { manhattan, laneCenter, followFork, updateAltitude, type Deck } from './nyc/route.ts'
 import { STEP, driftIntensity, updateDrift, updateSpeed, type Input, type Run } from './driving.ts'
 
 export const TRIAL_LENGTH=6000
@@ -40,7 +43,7 @@ export function roadHeight(x:number,z:number) {
 }
 
 export function newTrialRun(progress=TRIAL_START_Z,path:Path=alpine,traffic=path===manhattan?newTraffic():undefined,glass=path===caldera?freshGlass():undefined) {
-  return {progress,path,glass,loops:0,traffic,barrier:false,rush:undefined as Rush|undefined,deck:0 as Deck,height:0,pitch:0,verticalSpeed:0,airborne:false}
+  return {progress,path,glass,actions:newActions(path),loops:0,traffic,barrier:false,rush:undefined as Rush|undefined,deck:0 as Deck,height:0,pitch:0,verticalSpeed:0,rollRate:0,airborne:false}
 }
 export type Lap=ReturnType<typeof newTrialRun>
 
@@ -51,7 +54,10 @@ export function advanceTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>,
     if(trafficContact(run,trialRun))constrainToTrack(run,false,trialRun)
   }
   finishTrialStep(run,trialRun,previous)
-  if(trialRun.glass)advanceGlass(trialRun.glass,[{run}],[previous])
+  if(trialRun.glass){
+    advanceGlass(trialRun.glass,[{run}],[previous])
+    if(trialRun.glass.age===0 && trialRun.glass.breaker===run)award(run,trialRun,'Glass gate',3)
+  }
 }
 
 // Race contacts are resolved after every car moves but before timing the step.
@@ -61,6 +67,15 @@ export function moveTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>, in
   const before = run.speed
   const oldX = run.x
   const oldZ = run.distance
+  advanceImpact(run)
+  if(run.crash){
+    // Keep the translational velocity independent of the tumbling chassis.
+    const sin=Math.sin(run.heading), cos=Math.cos(run.heading)
+    run.x+=(sin*run.speed+cos*run.slide)*STEP
+    run.distance+=(cos*run.speed-sin*run.slide)*STEP
+    constrainToTrack(run,false,trialRun,true)
+    return {before,oldX,oldZ}
+  }
   const previousSlip=run.driftAngle
   const drifting=updateDrift(run,input)
   // Sample before updateSpeed spends the final tick of nitro.
@@ -92,13 +107,25 @@ export function moveTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>, in
   const traction = 22-12*driftIntensity(run)
   run.heading += (run.yaw-run.driftAngle-run.heading)*(1-Math.exp(-traction*STEP))
   const lean = 0.025 * Math.tanh(run.speed * run.yawRate / 18)
-  run.roll += (lean - run.roll) * (1 - Math.exp(-13 * STEP))
+  if(!trialRun.airborne)run.roll += (lean - run.roll) * (1 - Math.exp(-13 * STEP))
+  else run.roll+=trialRun.rollRate*STEP
   const sin = Math.sin(run.heading), cos = Math.cos(run.heading)
   run.x += (sin*run.speed + cos*run.slide)*STEP
   run.distance += (cos*run.speed - sin*run.slide)*STEP
   // Tyre grip settles a sideways impact without steering the chase camera.
   run.slide *= Math.exp(-5*STEP)
+  const x=run.x,z=run.distance,approach=run.speed,slide=run.slide
   constrainToTrack(run,true,trialRun,true)
+  if(trialRun.barrier && !run.rival){
+    // Use the local road normal even on an inside divider or a shifting deck.
+    const p=trialRun.path.circuitPoint(trialRun.progress)
+    const sign=Math.sign((x-run.x)*p.tangentZ-(z-run.distance)*p.tangentX)
+    const normal={nx:sign*p.tangentZ,nz:-sign*p.tangentX}
+    const closing=railImpact(run,normal,approach,slide)
+    if(trialRun.airborne && !run.protection && closing>6){
+      trialRun.rollRate=sign*Math.min(6,closing*.34)
+    }
+  }
   return {before,oldX,oldZ}
 }
 
@@ -138,12 +165,31 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   if (delta > length / 2) delta -= length
   const previousProgress = trialRun.progress
   trialRun.progress += delta
+  const wasAirborne=trialRun.airborne, fallSpeed=-trialRun.verticalSpeed
+  const oldHeight=trialRun.height
+  if(trialRun.actions.padFlight)trialRun.airborne=false
+  if(trialRun.path===alpine || trialRun.path===harbor){
+    trialRun.height=trialRun.pitch=0
+  }
   if(trialRun.path===japan){
     trialRun.height=heightAt(trialRun.progress)
     trialRun.pitch=pitchAt(trialRun.progress)
   }else if(trialRun.path===caldera)advanceCaldera(run,trialRun,previousProgress)
   else if(trialRun.path===desert)altitude(run,trialRun,previousProgress)
   else if(trialRun.path===manhattan)updateAltitude(run,trialRun,previousProgress)
+  padStep(run,trialRun,previousProgress,oldHeight)
+  if(wasAirborne && !trialRun.airborne){
+    const {trick,rotation,sign}=trialRun.actions
+    if(trick==='Barrel roll' && rotation<1)run.roll+=sign*2*Math.PI*rotationProgress(rotation)
+    landingImpact(run,fallSpeed)
+    trialRun.rollRate=0
+    run.roll=0
+  }
+  if(!run.rival)actionStep(run,trialRun,wasAirborne,delta)
+  breakProps(run,trialRun)
+  if(run.crash && run.crash.ticks>=(run.crash.kind==='wreck'?wreckTicks:Math.round(1.65/STEP))){
+    recover(run,trialRun)
+  }
   if (run.result) return
   let base=0
   if (delta>0 && nearest.distanceSquared<(roadLimit-2.3)**2) {
@@ -151,7 +197,7 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
     base=10*driftIntensity(run)*Math.min(delta,travelled)
   }
   if(trialRun.rush){
-    scoreRush(trialRun.rush,trialRun.airborne?0:base,trialRun.barrier)
+    scoreRush(trialRun.rush,trialRun.airborne?0:base,trialRun.barrier || !!run.crash)
     run.driftScore=trialRun.rush.score
   }else run.driftScore+=base
   if (run.speed !== 0) run.started = true
@@ -170,8 +216,35 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   }else if (trialRun.progress >= length && delta > 0) {
     run.elapsed += STEP * (length - previousProgress) / delta
     run.boosting=false
+    run.shockTicks=0
     run.result = {time: run.elapsed, kmh: run.speed * 3.6}
   } else {
     run.elapsed += STEP
   }
+}
+
+// Preserve the projected station, lap and chosen branch. Move only as far
+// across the carriageway as needed for clearance from the rail or divider.
+export function recoveryPoint(run:Run,lap:Lap){
+  const {path,deck,progress}=lap
+  const p=path.circuitPoint(progress)
+  const center=path===manhattan?laneCenter(path.lapMeters(progress),deck):deck*5.8
+  const side=(run.x-p.x)*p.tangentZ-(run.distance-p.z)*p.tangentX
+  const width=deck?2.1:6.4
+  return path.circuitPoint(progress,center+Math.max(-width,Math.min(width,side-center)))
+}
+
+function recover(run:Run,lap:Lap){
+  const p=recoveryPoint(run,lap)
+  const yaw=Math.atan2(p.tangentX,p.tangentZ)
+  Object.assign(run,{x:p.x,distance:p.z,heading:yaw,yaw,slide:0,speed:0,acceleration:0,
+    steer:0,yawRate:0,roll:0,driftAngle:0,reverseDelay:0,brakingNow:false,boosting:false,
+    crash:undefined,impact:undefined,protection:Math.round(1.5/STEP)})
+  lap.airborne=lap.barrier=lap.actions.padFlight=false
+  lap.actions.padLift=0
+  if(lap.path===alpine || lap.path===harbor)lap.height=lap.pitch=0
+  lap.rollRate=lap.verticalSpeed=0
+  if(lap.path===desert)altitude(run,lap,lap.progress)
+  if(lap.path===caldera)advanceCaldera(run,lap,lap.progress)
+  if(lap.path===manhattan)updateAltitude(run,lap,lap.progress)
 }

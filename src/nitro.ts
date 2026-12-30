@@ -1,10 +1,11 @@
+import { setClass, setHidden, setText } from './hud.ts'
 import { heightAt, pitchAt } from './japan/route.ts'
 import { elevation,forkPoint } from './caldera/route.ts'
 import { roadPoint,split } from './desert/route.ts'
 import type { Track } from './tracks.ts'
 import { exhaustFlames } from './exhaust-flames.ts'
 import * as T from 'three'
-import { NITRO_TICKS, STEP, type Run } from './driving.ts'
+import { NITRO_TICKS, STEP, perfectStart, perfectEnd, type Run } from './driving.ts'
 import { japanPickups, calderaPickups, cityPickups, collectNitro, pickups, harborPickups, desertPickups, types, type Kind } from './pickups.ts'
 import { roadHeight } from './trial-route.ts'
 import { reflectionLayer } from './winter-pavement.ts'
@@ -95,6 +96,9 @@ export function nitroEffects(scene:T.Scene,track:Track) {
   const number=document.getElementById('nitroPercent')!
   const gain=document.getElementById('nitroGain')!
   const status=document.getElementById('nitroStatus')!
+  const timing=document.getElementById('boostTiming')!
+  const tick=document.getElementById('boostTick')!
+  const pulse=document.getElementById('boostPrompt')!
   function reset(id:string,shared?:Set<number>,rivals:string[]=[]){
     taken=shared??new Set<number>()
     for(const fire of rivalFlames)fire.hide()
@@ -108,7 +112,7 @@ export function nitroEffects(scene:T.Scene,track:Track) {
   }
   function step(run:Run,hit:ReturnType<typeof collectNitro>){
     clock+=STEP
-    intensity+=((run.boosting?1:0)-intensity)*(1-Math.exp(-12*STEP))
+    intensity+=((run.boosting?1:run.burstTicks?.76:0)-intensity)*(1-Math.exp(-12*STEP))
     if(hit){
       meter.style.color='#'+itemsLayout[hit.index].color.toString(16).padStart(6,'0')
       gain.textContent=hit.percent<1?'+<1%':'+'+Math.round(hit.percent)+'%'
@@ -119,10 +123,17 @@ export function nitroEffects(scene:T.Scene,track:Track) {
     const fraction=run.nitroTicks/NITRO_TICKS
     fill.style.transform='scaleX('+fraction+')'
     const percent=fraction===1?100:Math.min(99,Math.ceil(100*run.nitroTicks/NITRO_TICKS))
-    number.textContent=percent+'%'
-    meter.className=run.boosting?'boosting':''
-    status.textContent=run.boosting?'BOOST':fraction===1?'FULL':'NITRO'
-    gain.hidden=clock>=flashUntil
+    setText(number,percent+'%')
+    setHidden(timing,!run.boosting || run.boostAge>perfectEnd)
+    const ready=run.boostAge>=perfectStart
+    if(!timing.hidden){
+      setClass(timing,ready?'ready':'')
+      tick.style.left=100*run.boostAge/120+'%'
+      setText(pulse,ready?'TAP N NOW':'SHOCKWAVE')
+    }
+    setClass(meter,run.shockTicks?'boosting wave':run.boosting?'boosting':'')
+    setText(status,run.shockTicks?'SHOCKWAVE':run.boosting?'BOOST':fraction===1?'FULL':'NITRO')
+    setHidden(gain,clock>=flashUntil || run.shockTicks>0)
   }
   function draw(run:Run,rig:T.Group,rear:boolean){
     for(const [i,{group,bottle}] of items.entries()){
@@ -131,8 +142,8 @@ export function nitroEffects(scene:T.Scene,track:Track) {
       bottle.position.y=1.29+0.13*Math.sin(clock*3+i)
       bottle.rotation.y=0.58*Math.sin(clock*2+i)
     }
-    const burn=run.boosting ? Math.min(intensity,run.nitroTicks*STEP/0.14) : 0
-    flames.draw(rig,clock,run.speed,burn,rear)
+    const burn=run.boosting ? Math.min(intensity,run.nitroTicks*STEP/0.14) : Math.min(intensity,run.burstTicks*STEP/.14)
+    flames.draw(rig,clock,run.speed,burn,rear,run.shockTicks>0)
     return 6*intensity
   }
   function drawRival(index:number,run:Run,rig:T.Group){

@@ -34,6 +34,7 @@ function horizon(scene:T.Scene,clock:{value:number},art:ReturnType<typeof archit
         #include <colorspace_fragment>
       }`
   }))
+  sky.name='Manhattan sky'
   sky.frustumCulled=false
   sky.renderOrder=-10
   sky.layers.enable(2)
@@ -116,6 +117,6 @@ export function buildCity(textures:T.Texture[]){
     animate(lap.progress,clock.value,cars,lap.traffic)
     surface.prepare(renderer,scene,camera,cars,lap.progress)
   }
-  return {city:true,scene,sun,sunOffset,weather:(dt:number)=>{clock.value+=dt},prepare}
+  return {city:true,scene,sun,sunOffset,illuminate:(night:number)=>{art.cityNight.value=night},weather:(dt:number)=>{clock.value+=dt},prepare}
 }
 

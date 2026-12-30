@@ -1,5 +1,5 @@
 import { outlets } from '../src/exhaust-flames.ts'
-import { createPainter, paintShades, palette, savePaint, savedPaint } from '../src/paint.ts'
+import { createPainter, damagePaint, paintShades, palette, savePaint, savedPaint } from '../src/paint.ts'
 import { fitCar } from '../src/car-fit.ts'
 import { poseWheels } from '../src/wheels.ts'
 import assert from 'node:assert/strict'
@@ -88,6 +88,23 @@ for (const {id,source,yaw} of cars) {
       if(m.isMesh)assert.equal(m.material,original.get(m))
     })
     const material=custom[0].material
+    const originalCompile=material.onBeforeCompile
+    const rig=new Group()
+    rig.add(scene)
+    const body=damagePaint(rig,scene,id)
+    const damageShader={...ShaderLib.physical,uniforms:{}}
+    material.onBeforeCompile(damageShader)
+    assert.match(damageShader.vertexShader,/bend\*crush/)
+    assert.match(damageShader.vertexShader,/vPaintHeight=paintHeight/)
+    assert.match(damageShader.fragmentShader,/scar\*cut/)
+    body.update({impact:{side:0,end:1,strength:.8},crash:{},halfLength:length/2})
+    const dent=damageShader.uniforms.carDent.value
+    assert.ok(dent.z>.8 && dent.y===length/2)
+    body.update({})
+    assert.equal(dent.w,0)
+    body.dispose()
+    assert.equal(material.onBeforeCompile,originalCompile)
+    rig.remove(scene)
     const gloss=material.roughness
     painter.apply({color:'#ab021c',finish:'satin',shade:-3})
     const satin=material.roughness

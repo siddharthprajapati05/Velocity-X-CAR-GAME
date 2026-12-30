@@ -98,7 +98,7 @@ export function pavement(map:T.Texture){
     })
     reflection.value=0
     const distance=wetDistance(progress)
-    if(distance>=140 || rigs[0].position.y>.08)return
+    if(camera.userData.lowGraphics || distance>=140 || rigs[0].position.y>.08)return
     mirrorView(camera,mirror)
     mirror.layers.set(2)
     mirror.far=145

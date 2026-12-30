@@ -40,6 +40,7 @@ export function atmosphere(scene:T.Scene,horizon:T.Texture,clock:{value:number},
         #include <colorspace_fragment>
       }`
   }))
+  vault.name='Desert sky'
   vault.frustumCulled=false
   vault.renderOrder=-10
   vault.layers.enable(1)

@@ -88,6 +88,8 @@ test('the offline menu navigates all pages and keeps previews separate from play
   for(const button of events.slice(0,2)){
     button.onclick()
     assert.equal(menu.page,'maps')
+    start.onclick()
+    assert.deepEqual(launches.at(-1),[button.dataset.play==='race','alpine'])
     fields.get('mapBack').onclick()
     assert.equal(menu.page,'home')
   }
@@ -104,7 +106,8 @@ test('the offline menu navigates all pages and keeps previews separate from play
     button.onclick()
     assert.equal(menu.page,'maps')
     assert.equal(fields.get('mapMode').textContent,race?'Quick Play':'Time Trial')
-    assert.equal(fields.get('mapPoster').dataset.map,'harbor')
+    assert.equal(fields.get('mapPoster').dataset.map,'alpine')
+    assert.deepEqual(maps.filter(m=>m.attributes['aria-pressed']==='true').map(m=>m.dataset.map),['alpine'])
     assert.ok(maps.every(map=>!map.hidden))
     const before=launches.length
     for(const track of tracks){
@@ -162,8 +165,8 @@ test('the offline menu navigates all pages and keeps previews separate from play
     const before=launches.length
     const visible=maps.filter(b=>!b.hidden)
     assert.deepEqual(visible,maps)
+    assert.equal(fields.get('mapPoster').dataset.map,'alpine')
     if(id==='elimination'){
-      assert.equal(fields.get('mapPoster').dataset.map,'harbor')
       assert.equal(fields.get('startLabel').textContent,'Start Elimination')
     }
     for(const [index,map] of visible.entries()){
