@@ -13,11 +13,11 @@ export type Graphics={
   motion:boolean
 }
 
-const key='velocity-x.graphics.v1'
+const key='zero-gravity.graphics.v1'
 export function readGraphics(storage?:Pick<Storage,'getItem'>,reduced=false):Graphics{
   const output:Graphics={quality:'high',lighting:'cycle',weather:'dynamic',motion:!reduced}
   try{
-    const cfg=JSON.parse(storage?.getItem(key)??'{}')
+    const cfg=JSON.parse(storage?.getItem(key)??storage?.getItem('velocity-x.graphics.v1')??'{}')
     if(typeof cfg.quality==='string' && Object.hasOwn(presets,cfg.quality))output.quality=cfg.quality
     if(['day','sunset','night','cycle'].includes(cfg.lighting))output.lighting=cfg.lighting
     if(['clear','dynamic','storm'].includes(cfg.weather))output.weather=cfg.weather

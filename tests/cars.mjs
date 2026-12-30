@@ -13,7 +13,7 @@ import {loader,draco} from './load.mjs'
 import cars from '../src/cars.json' with {type:'json'}
 
 after(()=>draco.dispose())
-const html = await readFile('Velocity X Garage.html','utf8')
+const html = await readFile('Zero Gravity.html','utf8')
 const start = html.indexOf('window.models=')+'window.models='.length
 const embedded = JSON.parse(html.slice(start,html.indexOf(';\n',start)))
 assert.equal(Object.keys(embedded).length,12)
@@ -144,6 +144,46 @@ for (const {id,source,yaw} of cars) {
   })
 }
 
+test('Audi R8 keeps solid panels and opens only the driver door',async()=>{
+  const id='audi-r8'
+  const {scene:car}=await loader.loadAsync(embedded[id])
+  const {height}=fitCar(car,0,id)
+  const painter=createPainter(car,id,height)
+  const rig=new Group()
+  rig.add(car)
+  const ray=new Raycaster(new Vector3(),new Vector3(-1,0,0))
+  function side(y,z){
+    ray.ray.origin.set(3,y,z)
+    return ray.intersectObject(rig)[0]
+  }
+  for(const paint of [null,{color:'#155bf0',finish:'gloss'}]){
+    painter.apply(paint)
+    const shell=side(.55,.3).object
+    const original=shell.geometry
+    const blade=side(.38,-.41).object
+    for(const {material} of [shell,blade]){
+      assert.equal(material.transparent,false)
+      assert.equal(material.opacity,1)
+      assert.equal(material.depthWrite,true)
+    }
+    const door=entryDoor(rig,car,id)
+    for(const amount of [0,1,0]){
+      door.move(amount)
+      rig.updateMatrixWorld(true)
+      const panel=side(.55,.3),glass=side(1.09,0)
+      assert.equal(panel.object.material,shell.material)
+      assert.equal(panel.object.geometry.attributes.paintHeight,original.attributes.paintHeight)
+      assert.equal(glass.object.material.transparent,true)
+      assert.equal(side(.38,-.41).object,blade,'rear side blade stays on the car')
+      for(const hit of [panel,glass])assert.ok(amount?hit.point.x>1.5:hit.point.x<1)
+    }
+    door.dispose()
+    assert.equal(shell.geometry,original)
+    assert.equal(side(.55,.3).object,shell)
+  }
+  painter.dispose()
+})
+
 test('preset and custom paints have ordered shades, including neutral colors',()=>{
   const brightness=hex=>{
     const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16))
@@ -162,8 +202,11 @@ test('paint persists per vehicle and resets independently',async()=>{
   const custom={color:'#158fa9',finish:'satin'}
   try {
     storage.set('vx.paint.bmw-m4',JSON.stringify(custom))
+    storage.set('vx.paint.'+first,JSON.stringify(custom))
+    assert.deepEqual(savedPaint(first),custom)
     assert.deepEqual(savedPaint('bmw-m3'),custom)
     savePaint('bmw-m3',null)
+    assert.equal(storage.get('zero-gravity.paint.bmw-m3'),'null')
     savePaint(first,custom)
     savePaint(second,{color:'#1a437a',finish:'matte',shade:3})
     const reloaded=await import('../src/paint.ts?reloaded')

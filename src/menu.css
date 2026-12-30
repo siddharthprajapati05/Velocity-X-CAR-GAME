@@ -9,7 +9,7 @@ button:focus-visible,a:focus-visible{outline-color:#d92132}
 [tabindex="-1"]:focus{outline:none}
 header{background:white;gap:clamp(16px,3vw,48px)}
 header .brand,header .tabs button,header #keys{padding:0;border:none;background:transparent;border-radius:0;height:100%}
-.brand svg{height:30px}
+.brand img{height:30px}
 .tabs{display:flex;align-self:stretch;gap:clamp(14px,2.35vw,40px)}
 header .tabs button{position:relative;font-weight:670;color:#5a606c}
 .tabs button[aria-current],header .tabs button:hover{color:#12151a}
@@ -117,7 +117,7 @@ dialog dd{text-align:right;font-weight:760}
  .tabs{gap:15px}
  header .tabs button{font-size:13px}
  header #keys svg{display:block}
- .brand svg{display:block}
+ .brand img{display:block}
  header .garageStart{display:none}
  .shortcuts{grid-template-columns:1fr 1fr;padding:0;min-height:150px}
  .shortcuts button{padding:10px 5vw}
@@ -133,7 +133,7 @@ dialog dd{text-align:right;font-weight:760}
 }
 @media(max-width:560px){
  .brand{font-size:0;gap:0}
- .brand svg{width:39px}
+ .brand img{width:39px}
  header{gap:13px}
  .tabs{gap:12px}
  header .tabs button{font-size:12px}
@@ -252,7 +252,7 @@ dialog dd{text-align:right;font-weight:760}
 @media(max-width:400px){
  header{gap:9px}
  .tabs{gap:9px}
- .brand svg{width:30px}
+ .brand img{width:30px}
  #maps h2{font-size:19px}
  #mapSwitch button{padding:0 5px;font-size:10px}
 }

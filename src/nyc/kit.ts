@@ -87,7 +87,7 @@ export function labels(){
   canvas.width=1024
   canvas.height=2048
   const ctx=canvas.getContext('2d')!
-  const signs=['↑  SKYWAY','↑  LOWER RD','TIMES  SQUARE','HUDSON  RIVER','EAST  RIVER','Subway   ●  ●  ●','W  42  ST','BROADWAY','VELOCITY   X     /     NYC','←','→','NYC   TAXI','MIDTOWN TUNNEL','BATTERY TUNNEL','RAMP   ↑','MERGE']
+  const signs=['↑  SKYWAY','↑  LOWER RD','TIMES  SQUARE','HUDSON  RIVER','EAST  RIVER','Subway   ●  ●  ●','W  42  ST','BROADWAY','ZERO GRAVITY     /     NYC','←','→','NYC   TAXI','MIDTOWN TUNNEL','BATTERY TUNNEL','RAMP   ↑','MERGE']
   signs.forEach((label,i)=>{
     ctx.fillStyle=i===5||i===8?'#10141b':i===9||i===10||i===14||i===11?'#ffba17':'#00644d'
     ctx.fillRect(0,i*128,1024,128)

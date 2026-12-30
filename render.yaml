@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: velocity-x-garage
+    name: zero-gravity
     runtime: static
     buildCommand: npm ci --include=dev && npm run build:web
     staticPublishPath: ./dist

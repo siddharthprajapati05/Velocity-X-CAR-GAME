@@ -177,7 +177,7 @@ test('desert scene clears the asphalt, animates, reflects inside the tunnel and 
 })
 
 test('standalone game embeds the desert materials and map artwork',()=>{
-  const html=readFileSync('Velocity X Garage.html','utf8')
+  const html=readFileSync('Zero Gravity.html','utf8')
   for(const file of ['sand.jpg','stone.jpg','market.jpg','horizon.jpg','palm.png','../map-previews/desert.jpg']){
     assert.ok(html.includes(readFileSync('src/desert/'+file,'base64')),file)
   }

@@ -23,7 +23,7 @@ export const prices:Record<string,number>={
   'porsche-911-gt3-rs':2200,'lamborghini-aventador':2600,'pagani-huayra':3000,
   'mclaren-p1':3500,'ferrari-laferrari':4000,'bugatti-chiron':5000
 }
-const storageKey='velocity-x.progress.v1'
+const storageKey='zero-gravity.progress.v1'
 const scoreKey=(car:string,track:Track)=>car+({alpine:'-alps','new-york':'-ny',desert:'-desert',harbor:'-harbor',caldera:'-caldera',japan:'-japan'})[track]
 const valid=(n:unknown):n is number=>typeof n==='number' && Number.isSafeInteger(n) && n>=0
 
@@ -33,7 +33,7 @@ export function createProgress(storage?:SaveStore){
   let saved=true
   try{
     storage??=window.localStorage
-    const raw=storage.getItem(storageKey)
+    const raw=storage.getItem(storageKey)??storage.getItem('velocity-x.progress.v1')
     if(raw){
       const value=JSON.parse(raw)
       if(valid(value.credits))data.credits=value.credits

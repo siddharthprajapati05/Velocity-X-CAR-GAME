@@ -1,4 +1,4 @@
-# Velocity X model credits
+# Zero Gravity model credits
 
 The model files or their Sketchfab listings report [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The models are third-party depictions. Manufacturer authorization and chain of ownership have not been independently established.
 

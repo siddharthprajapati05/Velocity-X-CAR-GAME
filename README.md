@@ -1,6 +1,6 @@
-# Velocity X Garage
+# Zero Gravity
 
-For offline play, run `npm run build` and open **Velocity X Garage.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. The game includes [model credits and licenses](public/models/cars/SOURCES.md) in its offline notices.
+For offline play, run `npm run build` and open **Zero Gravity.html** directly in a WebGL 2 laptop browser. All twelve GLBs, Three.js and the Draco and Meshopt decoders are included. The game includes [model credits and licenses](public/models/cars/SOURCES.md) in its offline notices.
 
 ## Deploy the web game
 

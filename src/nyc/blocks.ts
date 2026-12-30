@@ -34,21 +34,42 @@ export function architecture(facades:T.Texture,shops:T.Texture,ads:T.Texture,tre
     }
     return mat
   })
+  // The racing advert has its own slanted masthead on the rotating screens.
+  const masthead=document.createElement('canvas')
+  masthead.width=512
+  masthead.height=128
+  const ctx=masthead.getContext('2d')!
+  ctx.fillStyle='#c10818'
+  ctx.fillRect(0,0,512,128)
+  ctx.fillStyle='#fff'
+  ctx.font='italic 900 86px Arial, sans-serif'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.fillText('ZERO GRAVITY',256,68,456)
+  const title=new T.CanvasTexture(masthead)
+  title.colorSpace=T.SRGBColorSpace
   const displays=new T.MeshBasicMaterial({map:ads})
+  displays.addEventListener('dispose',()=>title.dispose())
   displays.name='Digital billboards'
   displays.onBeforeCompile=s=>{
     s.uniforms.cityTime=clock
+    s.uniforms.racingTitle={value:title}
     const v='varying float phase;\n'
     s.vertexShader=v+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       phase=dot(instanceMatrix[3].xyz,vec3(.079,.371,.023));
     `)
-    s.fragmentShader=v+'uniform float cityTime;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader=v+'uniform float cityTime; uniform sampler2D racingTitle;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       float frame=cityTime*.18+phase;
       vec2 adUV=.5+(vMapUv-.5)*(.975-.055*fract(frame));
       float id=mod(floor(frame)+step(.87+.13*vMapUv.y,fract(frame)),4.);
       vec2 cell=vec2(mod(id,2.),floor(id*.5));
-      diffuseColor.rgb*=texture2D(map,(cell+adUV)*.5).rgb*(1.22+.075*cos(cityTime*3.+vMapUv.y*160.));
+      vec3 poster=texture2D(map,(cell+adUV)*.5).rgb;
+      float band=adUV.y-.58-.20*adUV.x;
+      if(id==2. && band>=0.){
+        poster=texture2D(racingTitle,vec2(adUV.x,band/.23)).rgb;
+      }
+      diffuseColor.rgb*=poster*(1.22+.075*cos(cityTime*3.+vMapUv.y*160.));
     `)
   }
   const windows=[shops,retail].map(map=>new T.MeshBasicMaterial({map}))

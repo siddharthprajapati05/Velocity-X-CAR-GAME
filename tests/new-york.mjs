@@ -106,7 +106,7 @@ test('city sectors render finite transforms and limit the active set around the 
 
 test('offline game contains all five New York textures',async()=>{
   const {readFileSync}=await import('node:fs')
-  const html=readFileSync('Velocity X Garage.html','utf8')
+  const html=readFileSync('Zero Gravity.html','utf8')
   for(const name of ['facades.jpg','shops.jpg','retail.jpg','ads.jpg','tree.png']){
     assert.ok(html.includes(readFileSync('src/nyc/'+name,'base64')),name)
   }

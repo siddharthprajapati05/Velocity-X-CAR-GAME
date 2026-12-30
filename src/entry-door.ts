@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mountAudiDoor } from './audi-r8.ts'
 import { lengthScale } from './driving.ts'
 
 // Dimensions on the fitted models, in car-local metres (+X left, +Z forward).
@@ -15,7 +16,7 @@ const doors:Record<string,[number,number,number,number,number,number,number,numb
   'koenigsegg-jesko':[.76,-.39,.23,.73,1.08,.89,.72,-.22,'lift'],
   'toyota-supra':[.61,-.58,.31,.9,1.3,.84,.76,-.48],
   'ford-mustang':[.65,-.58,.24,.94,1.32,.84,.77,-.41],
-  'audi-r8':[.71,-.48,.23,.86,1.23,.88,.78,-.31],
+  'audi-r8':[.76,-.48,.23,.86,1.26,.88,.68,-.35],
   'pagani-huayra':[.75,-.36,.22,.74,1.13,.86,.69,-.28,'lift']
 }
 
@@ -89,6 +90,35 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   hinge.add(panel)
   rig.add(hinge)
 
+  rig.updateWorldMatrix(true,true)
+  const inverse=rig.matrixWorld.clone().invert()
+  const center=(rear+front)/2
+  const door=id==='audi-r8'
+    ? mountAudiDoor(car,panel,inverse)
+    : mountClippedDoor(car,panel,inverse,front,rear,sill,belt,roof,width,scale)
+  const outerGrip=new T.Vector3(width+.025,handleY,handleZ)
+  const panelWorld=new T.Matrix4()
+  return {
+    hinge,lift,width,sill,rear,center,handleY,handleZ,headroom:headroom[id],
+    move(amount:number){
+      hinge.rotation.set(lift?amount*1.21:0,-amount*(lift ? .25 : swing),0,'YXZ')
+      hinge.updateMatrix()
+      panel.updateMatrix()
+      panelWorld.multiplyMatrices(hinge.matrix,panel.matrix)
+      door.clip?.(rig.matrixWorld,panelWorld)
+    },
+    grip(inner:boolean){
+      return (inner?door.innerGrip:outerGrip).clone().applyMatrix4(panelWorld)
+    },
+    dispose(){
+      hinge.removeFromParent()
+      door.dispose()
+    }
+  }
+}
+
+function mountClippedDoor(car:T.Group,panel:T.Group,inverse:T.Matrix4,
+  front:number,rear:number,sill:number,belt:number,roof:number,width:number,scale:number){
   // Most source models merge the two doors, glass and bodywork by material.
   // Clip the shell and its moving panel along complementary planes.
   const slope=(front-.09*scale)/(roof-belt)
@@ -103,8 +133,6 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   const inside=planes.map(p=>p.clone()), outside=planes.map(p=>p.clone())
   const materials=new Map<T.Material,{body:T.Material,door:T.Material}>()
   const originals=new Map<T.Mesh,T.Material>()
-  rig.updateWorldMatrix(true,true)
-  const inverse=rig.matrixWorld.clone().invert()
   const box=new T.Box3(), vertex=new T.Vector3()
   car.traverseVisible(mesh=>{
     if(!(mesh instanceof T.Mesh) || Array.isArray(mesh.material))return
@@ -144,25 +172,17 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   pad(width-.15,(belt+sill)/2-.018,center,.092,belt-sill-.054,front-rear-.086,0x161a23)
   pad(width-.21,belt-.17,center,.06,.08,front-rear-.25,0x30343c)
   pad(width-.239,belt-.12,center,.036,.027,.26,0xa7adb5)
-  const panelWorld=new T.Matrix4(),world=new T.Matrix4()
+  const world=new T.Matrix4()
   return {
-    hinge,lift,width,sill,rear,center,handleY,handleZ,headroom:headroom[id],
-    move(amount:number){
-      hinge.rotation.set(lift?amount*1.21:0,-amount*(lift ? .25 : swing),0,'YXZ')
-      hinge.updateMatrix()
-      panel.updateMatrix()
-      panelWorld.multiplyMatrices(hinge.matrix,panel.matrix)
-      world.multiplyMatrices(rig.matrixWorld,panelWorld)
+    innerGrip:new T.Vector3(width-.25,belt-.12,center-.023),
+    clip(rigWorld:T.Matrix4,panelWorld:T.Matrix4){
+      world.multiplyMatrices(rigWorld,panelWorld)
       planes.forEach((plane,i)=>{
         inside[i].copy(plane).applyMatrix4(world)
-        outside[i].copy(plane).negate().applyMatrix4(rig.matrixWorld)
+        outside[i].copy(plane).negate().applyMatrix4(rigWorld)
       })
     },
-    grip(inner:boolean){
-      return (inner?new T.Vector3(width-.25,belt-.12,center-.023):new T.Vector3(width+.025,handleY,handleZ)).applyMatrix4(panelWorld)
-    },
     dispose(){
-      hinge.removeFromParent()
       for(const [mesh,original] of originals)mesh.material=original
       for(const {body,door} of materials.values()){body.dispose();door.dispose()}
       trim.traverse(mesh=>{

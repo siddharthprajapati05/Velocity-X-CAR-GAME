@@ -62,7 +62,7 @@ test('Japan Quick Play carries all six drivers over the ridge and across the fin
 })
 
 test('the rendered road follows the grade and scenery loads from the offline build',()=>{
-  const html=readFileSync('Velocity X Garage.html','utf8')
+  const html=readFileSync('Zero Gravity.html','utf8')
   for(const name of ['fuji','cedar','hills','sakura','shops'])
     assert.ok(html.includes(readFileSync('src/japan/'+name+'.webp','base64')),name)
   globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){},strokeRect(){}})})}

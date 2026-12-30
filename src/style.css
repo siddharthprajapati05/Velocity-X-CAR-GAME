@@ -10,7 +10,7 @@ button svg,a svg,.custom svg{width:18px;height:18px;stroke:currentColor;stroke-w
 header,.row,.brand,.maker,.label,#swatches,.tools{display:flex;align-items:center}
 header{padding:0 var(--edge);height:var(--header-height);border-bottom:1px solid var(--line);gap:12px}
 .brand{font-size:clamp(18px,1.55vw,26px);font-weight:900;font-style:italic;letter-spacing:-.055em;gap:9px;white-space:nowrap}
-.brand svg{width:2em}
+.brand img{width:2em}
 header button{height:clamp(42px,5.4vh,54px);border-radius:9px;font-size:14px;letter-spacing:-.015em;padding:0 clamp(16px,1.65vw,26px);border:1px solid #ced3db;gap:10px}
 header button:hover,.row button:hover{background:#edf0f3}
 kbd{font:650 11px Inter,sans-serif;padding:4px 7px;border-radius:5px;background:#ffffff24;border:1px solid #ffffff65;line-height:1}
@@ -171,12 +171,12 @@ nav button[aria-current=true]::after{content:"";position:absolute;top:8px;right:
 }
 @media(max-width:520px){
   .brand{font-size:15px;gap:4px}
-  .brand svg{width:28px}
+  .brand img{width:28px}
   header button svg{display:none}
   header button{padding:0 10px}
   .tools button{padding:0 10px}
 }
-@media(max-width:365px){.brand{font-size:0}.brand svg{width:38px}}
+@media(max-width:365px){.brand{font-size:0}.brand img{width:38px}}
 #position {align-self:flex-start;margin-top:6px;background:#1c222dec;border-left:4px solid #ff502a;padding:6px 14px 6px 10px;border-radius:4px;font-size:clamp(15px,1.45vw,21px);font-weight:760}
 body.driving {display:block;overflow:hidden;min-height:0}
 .driving main {display:block;height:100%;padding:0;background:#d4ebff}

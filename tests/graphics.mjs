@@ -7,6 +7,8 @@ import {atmosphere} from '../src/atmosphere.ts'
 import {weatherEffects} from '../src/weather-effects.ts'
 
 test('graphics preferences validate stored values and respect reduced motion',()=>{
+  const previous={getItem:key=>key==='velocity-x.graphics.v1'?'{"quality":"ultra"}':null}
+  assert.equal(readGraphics(previous).quality,'ultra')
   assert.deepEqual(readGraphics({getItem:()=>'{broken'},true),{quality:'high',lighting:'cycle',weather:'dynamic',motion:false})
   assert.equal(readGraphics({getItem:()=>{throw Error()}}).quality,'high')
   assert.deepEqual(readGraphics({getItem:()=>'{"quality":"__proto__","weather":"storm","lighting":"night","motion":5}'}),
@@ -16,7 +18,10 @@ test('graphics preferences validate stored values and respect reduced motion',()
 test('pause controls persist choices, with blur disabled on Low and restored above it',()=>{
   const nodes={motionBlur:{},quality:{},lighting:{},weather:{}}
   let raw,resize=0
-  globalThis.window={matchMedia:()=>({matches:false}),localStorage:{getItem:()=>raw,setItem:(k,v)=>{raw=v}}}
+  globalThis.window={matchMedia:()=>({matches:false}),localStorage:{getItem:()=>raw,setItem:(k,v)=>{
+    assert.equal(k,'zero-gravity.graphics.v1')
+    raw=v
+  }}}
   globalThis.document={getElementById:id=>nodes[id]}
   const cfg=configureGraphics(()=>resize++)
   function set(key,value){

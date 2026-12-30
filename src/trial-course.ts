@@ -15,13 +15,15 @@ function finishBanner() {
   ctx.fillStyle='#111d2b'
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.transform(1,0,-0.18,1,12,0)
-  ctx.textAlign='center'
   ctx.textBaseline='middle'
   ctx.fillStyle='#f6fbff'
-  ctx.font='900 98px Arial, sans-serif'
-  ctx.fillText('VELOCITY',975,70)
+  ctx.font='900 84px Arial, sans-serif'
+  ctx.textAlign='right'
+  ctx.fillText('ZERO',947,70,242)
   ctx.fillStyle='#ff502a'
-  ctx.fillText('X',1267,70)
+  ctx.textAlign='left'
+  ctx.fillText('GRAVITY',967,70,376)
+  ctx.textAlign='center'
   for (const x of [326,1722]) {
     ctx.font='bold 46px Arial, sans-serif'
     ctx.fillStyle='#cbdef1'

@@ -98,7 +98,7 @@ export function signs(){
   canvas.width=1024
   canvas.height=2048
   const c=canvas.getContext('2d')!
-  const text=['DESERT  MIRAGE    /    08','↖   CANYON BRIDGE','GORGE   ↗','↖   RIDGE ROAD','AL AIN   •   OASIS   ↗','MIRAGE   /   1 000 m','↑        ↑        ↑        ↑','EXIT   →','RAMP    ↑','MERGE   /   150 m','DUNE  •  FUEL','SOUK   /   CAFÉ','←    ←    ←','→    →    →','VELOCITY   X','OASIS    /    4 km']
+  const text=['DESERT  MIRAGE    /    08','↖   CANYON BRIDGE','GORGE   ↗','↖   RIDGE ROAD','AL AIN   •   OASIS   ↗','MIRAGE   /   1 000 m','↑        ↑        ↑        ↑','EXIT   →','RAMP    ↑','MERGE   /   150 m','DUNE  •  FUEL','SOUK   /   CAFÉ','←    ←    ←','→    →    →','ZERO GRAVITY','OASIS    /    4 km']
   const panels=text.map((label,i)=>{
     const y=i*128
     const warn=[8,9,12,13].includes(i)

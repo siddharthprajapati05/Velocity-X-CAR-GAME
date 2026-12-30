@@ -20,4 +20,4 @@ html = html.replace(script,()=>'<script type="module">window.models='+JSON.strin
 const notices = await readFile("THIRD_PARTY.txt","utf8") + await readFile("public/models/cars/SOURCES.md","utf8")
   + '\n' + await readFile("src/trial-assets/SOURCES.md","utf8")
 html = html.replace("</body>",()=>"<template id=notices>"+notices.replaceAll("<","&lt;")+"</template></body>")
-await writeFile('Velocity X Garage.html',html)
+await writeFile('Zero Gravity.html',html)

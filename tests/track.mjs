@@ -341,7 +341,7 @@ test('winter asphalt and centered chase view clear the entire driving line',()=>
 
 test('winter textures are included in the offline game',async()=>{
   const {readFile}=await import('node:fs/promises')
-  const html=await readFile('Velocity X Garage.html','utf8')
+  const html=await readFile('Zero Gravity.html','utf8')
   for(const file of ['alps.jpg','spruce.png','tarmac.jpg']) {
     const data=await readFile('src/trial-assets/Textures/'+file,'base64')
     assert.ok(html.includes(data),file)

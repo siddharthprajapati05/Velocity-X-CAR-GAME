@@ -9,6 +9,8 @@ const assets=readdirSync('dist/assets').filter(name=>!name.startsWith('.'))
 const html=read('index.html').toString()
 
 test('hosted edition loads a small entry and just the first car up front',()=>{
+  assert.match(html,/<title>Zero Gravity<\/title>/)
+  assert.match(html,/aria-label="Zero Gravity home"/)
   const initial=[...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(match=>match[1])
   assert.equal(initial.filter(path=>path.endsWith('.bin')).length,1)
   assert.ok(initial.some(path=>path.startsWith('assets/'+cars[0].id+'-')))

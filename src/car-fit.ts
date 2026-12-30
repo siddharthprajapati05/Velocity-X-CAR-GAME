@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { HALF_CAR, lengthScale } from './driving.ts'
 import { rigWheels, wheelParts } from './wheels.ts'
+import { prepareAudi } from './audi-r8.ts'
 
 // The source GLBs use different units, pivots and local axes. Work in metres
 // after orienting each car, keeping the lower body and tyre contact unchanged.
@@ -69,6 +70,7 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
     if (normals) geometry.setAttribute('normal',normals)
     mesh.geometry = geometry
   })
+  if (id==='audi-r8') meshes.forEach(prepareAudi)
   const wheels = parts ? rigWheels(car,meshes,parts) : []
   // Move whole axles with the arches so rims and tyres remain circular.
   if (longitudinal!==1) {

@@ -146,7 +146,8 @@ const choices=new Map<string,Paint|null>()
 export function savedPaint(id:string):Paint|null {
   if (choices.has(id)) return choices.get(id)!
   try {
-    const value=localStorage.getItem('vx.paint.'+id)
+    const value=localStorage.getItem('zero-gravity.paint.'+id)
+      ?? localStorage.getItem('vx.paint.'+id)
       ?? (id==='bmw-m3' ? localStorage.getItem('vx.paint.bmw-m4') : null)
     if (value!==null) {
       const data=JSON.parse(value)
@@ -162,7 +163,7 @@ export function savedPaint(id:string):Paint|null {
 
 export function savePaint(id:string,paint:Paint|null) {
   choices.set(id,paint)
-  try { localStorage.setItem('vx.paint.'+id,JSON.stringify(paint)) } catch { /* Session only. */ }
+  try { localStorage.setItem('zero-gravity.paint.'+id,JSON.stringify(paint)) } catch { /* Session only. */ }
 }
 
 // Bind only painted panels, including a custom garage finish. Keep the GLB

@@ -14,7 +14,12 @@ function node(){
 }
 
 test('the offline menu navigates all pages and keeps previews separate from playable modes',()=>{
-  const source=readFileSync('Velocity X Garage.html','utf8')
+  const source=readFileSync('Zero Gravity.html','utf8')
+  assert.ok(source.includes('<title>Zero Gravity</title>'))
+  assert.ok(source.includes('rel="icon" type="image/svg+xml" href="data:image/svg+xml'))
+  assert.ok(source.includes('aria-label="Zero Gravity home"><img src="data:image/svg+xml'))
+  assert.ok(source.includes('aria-label="Zero Gravity home"'))
+  assert.ok(source.includes('id="eventLabel">ZERO GRAVITY</b>'))
   const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
   assert.ok(source.includes(readFileSync('src/home-driver-standing.webp','base64')), 'Standing Home driver must be embedded for offline play')
   assert.doesNotMatch(html,/Featured track/)

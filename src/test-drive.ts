@@ -331,7 +331,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     el('driftLabel').textContent=target?'':'Drift'
     el('driftGoal').textContent=target?' / '+numberText(target):''
     el('eventLabel').textContent=challenge?.stage!==undefined?
-      'CAREER '+(challenge.stage+1)+'/'+stages.length+'  ·  '+objective(challenge.stage):target?'DRIFT RUSH':challenge?.interval?'ELIMINATION':'VELOCITY X'
+      'CAREER '+(challenge.stage+1)+'/'+stages.length+'  ·  '+objective(challenge.stage):target?'DRIFT RUSH':challenge?.interval?'ELIMINATION':'ZERO GRAVITY'
     showBest()
     updateHUD()
   }
