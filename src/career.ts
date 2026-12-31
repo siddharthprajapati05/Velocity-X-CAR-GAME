@@ -1,5 +1,5 @@
-import cars from './catalog.ts'
-import { stages, progress, numberText, objective, prices, starter, prize } from './progress.ts'
+import cars from './collection.ts'
+import { stages, progress, numberText, objective, prices, prize } from './progress.ts'
 
 const el=(id:string)=>document.getElementById(id)!
 const credits=(value:number)=>numberText(value)+' CR'
@@ -10,7 +10,6 @@ export function createCareer(changeCar:(index:number)=>void,launch:(index:number
   const collection=el('fleet')
   const toggle=el('fleetToggle')
   let current=0
-  const roster=[starter,...Object.keys(prices).sort((a,b)=>prices[a]-prices[b]),prize]
 
   function showFleet(open:boolean){
     stagesPanel.hidden=open
@@ -19,8 +18,8 @@ export function createCareer(changeCar:(index:number)=>void,launch:(index:number
     toggle.setAttribute('aria-expanded',String(open))
     if(!open)return
     collection.replaceChildren()
-    for(const id of roster){
-      const index=cars.findIndex(car=>car.id===id)
+    for(const car of cars){
+      const {id,thumbnail}=car
       const owned=progress.owns(id)
       const selected=progress.selected===id
       const button=document.createElement('button')
@@ -28,9 +27,9 @@ export function createCareer(changeCar:(index:number)=>void,launch:(index:number
       button.setAttribute('aria-pressed',String(selected))
       const thumb=document.createElement('span')
       thumb.className='thumbnail'
-      thumb.style.backgroundPosition=(index%3)*50+'% '+(Math.floor(index/3)*640/2110*100)+'%'
+      thumb.style.backgroundPosition=thumbnail
       const name=document.createElement('strong')
-      name.textContent=cars[index].name
+      name.textContent=car.name
       const action=document.createElement('span')
       action.textContent=selected?'Selected':owned?'Select':id===prize?'Win the finale':
         (button.disabled?'':'Buy for ')+credits(prices[id])

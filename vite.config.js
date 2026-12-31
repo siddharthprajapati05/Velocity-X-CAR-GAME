@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { defineConfig } from 'vite'
-import cars from './src/cars.json' with { type: 'json' }
+import cars, { homeCarId } from './src/catalog.ts'
 
 export default defineConfig(({command,mode})=>{
   const offline=mode==='offline'
@@ -36,7 +36,7 @@ export default defineConfig(({command,mode})=>{
       transformIndexHtml(){
         return [
           {tag:'link',attrs:{rel:'license',href:'./notices.txt'}},
-          {tag:'link',attrs:{rel:'preload',as:'fetch',crossorigin:'anonymous',href:models[cars[0].id]}}
+          {tag:'link',attrs:{rel:'preload',as:'fetch',crossorigin:'anonymous',href:models[homeCarId]}}
         ]
       }
     }]:[],

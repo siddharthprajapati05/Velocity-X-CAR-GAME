@@ -8,12 +8,12 @@ const read=name=>readFileSync('dist/'+name)
 const assets=readdirSync('dist/assets').filter(name=>!name.startsWith('.'))
 const html=read('index.html').toString()
 
-test('hosted edition loads a small entry and just the first car up front',()=>{
+test('hosted edition loads a small entry and only preloads the home Aventador',()=>{
   assert.match(html,/<title>Zero Gravity<\/title>/)
   assert.match(html,/aria-label="Zero Gravity home"/)
   const initial=[...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(match=>match[1])
   assert.equal(initial.filter(path=>path.endsWith('.bin')).length,1)
-  assert.ok(initial.some(path=>path.startsWith('assets/'+cars[0].id+'-')))
+  assert.ok(initial.some(path=>path.startsWith('assets/lamborghini-aventador-')))
   assert.ok(initial.reduce((bytes,path)=>bytes+read(path).length,0)<4_000_000)
   assert.ok(!html.includes('window.models='))
   assert.ok(assets.some(name=>name.startsWith('test-drive-')))

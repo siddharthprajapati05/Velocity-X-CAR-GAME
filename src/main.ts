@@ -4,7 +4,6 @@ import profileUrl from './driver-profile.jpg'
 import { names, type Track } from './tracks'
 import { vehicleLights } from './vehicle-lights'
 import { progress, type Challenge } from './progress'
-import { carSpecs } from './car-specs'
 import { createMenu } from './menu'
 import { createHomeDriver } from './home-driver'
 import type { createTestDrive, ReturnPage } from './test-drive'
@@ -12,7 +11,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { gridAssets, loadCar, release } from './models'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import cars from './catalog.ts'
+import cars, { homeIndex } from './collection.ts'
 import { createPainter, palette, paintShades, savedPaint, savePaint, type Paint, type Finish } from './paint'
 import './style.css'
 import './menu.css'
@@ -194,7 +193,7 @@ function garage() {
       }
       if (active === car) {
         el('menuStatus').textContent = ''
-        void test.start(current,car,race?gridAssets():undefined,lightsOn,challenge)
+        void test.start(cars[current].catalogIndex,car,race?gridAssets():undefined,lightsOn,challenge)
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         changeView(true)
       }
@@ -261,7 +260,7 @@ function garage() {
       const requested = current
       selection=new AbortController()
       try {
-        const model = await loadCar(requested,selection.signal)
+        const model = await loadCar(cars[requested].catalogIndex,selection.signal)
         if (requested !== current) {
           release(model.car)
           continue
@@ -302,7 +301,7 @@ function garage() {
     active = undefined
     menu.ready(false)
     current = next
-    const {id,name,role} = cars[current]
+    const {id,name,role,specs} = cars[current]
     const [maker,...model]=name.split(' ')
     menu.setCar(name)
     title.textContent=model.join(' ')
@@ -311,7 +310,6 @@ function garage() {
     el('homeModel').textContent=title.textContent
     el('edition').hidden=!role
     el('edition').textContent=role
-    const specs=carSpecs(id)
     el('specSpeed').textContent=String(Math.round(specs.topSpeed))
     el('specSprint').textContent=specs.sprint.toFixed(2)
     el('specNitro').textContent=`${specs.nitroSpeed} km/h · ${specs.nitroSeconds} s`
@@ -332,11 +330,11 @@ function garage() {
     void showSelected()
   }
 
-  cars.forEach(({name},i)=>{
+  cars.forEach(({name,thumbnail},i)=>{
     const button = document.createElement('button')
     const picture = document.createElement('span')
     picture.className = 'thumbnail'
-    picture.style.backgroundPosition = (i%3)*50+'% '+(Math.floor(i/3)*640/2110*100)+'%'
+    picture.style.backgroundPosition = thumbnail
     const label=document.createElement('span')
     label.className='vehicle'
     label.textContent=name
@@ -384,7 +382,7 @@ function garage() {
     el('rotate').setAttribute('aria-pressed','false')
     reset(true)
   }
-  select(0)
+  select(homeIndex)
   let previous = 0
   renderer.setAnimationLoop(time=>{
     const delta = Math.min(0.05,(time-previous)/1000)

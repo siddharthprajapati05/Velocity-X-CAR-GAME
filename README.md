@@ -128,7 +128,7 @@ The sandstone tunnel runs from 1,730 m to 2,730 m. There are 13 nitro canisters 
 
 ## Garage
 
-Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**.
+Home opens with the Lamborghini Aventador selected. Home, Garage and Career list cars from lowest to highest in-game top speed without nitro. Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**.
 
 **In-game specs** shows straight-line top speed without nitro, the 0–100 km/h time and the braking distance from 100 km/h. Cornering grip is the lateral acceleration used by the turn assist. The panel also shows the engine cylinder count, automatic gearbox, nitro speed limit and full-tank duration. These values describe the game’s driving and sound models.
 

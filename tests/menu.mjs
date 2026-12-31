@@ -3,6 +3,16 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {progress,starter} from '../src/progress.ts'
 import {createMenu} from '../src/menu.ts'
+import collection, {homeIndex} from '../src/collection.ts'
+import catalog from '../src/catalog.ts'
+import {carSpecs} from '../src/car-specs.ts'
+
+test('menus start on the Aventador and browse all cars by increasing top speed',()=>{
+  assert.equal(collection[homeIndex].id,'lamborghini-aventador')
+  const expected=catalog.map(({id})=>({id,speed:carSpecs(id).topSpeed})).sort((a,b)=>a.speed-b.speed)
+  assert.deepEqual(collection.map(car=>car.id),expected.map(car=>car.id))
+  for(const {id,catalogIndex} of collection)assert.equal(catalog[catalogIndex].id,id)
+})
 
 function node(){
   return {
@@ -194,7 +204,7 @@ test('the offline menu navigates all pages and keeps previews separate from play
   menu.onCar=i=>{chosen=i}
   go('career')
   const rounds=fields.get('rounds'),fleet=fields.get('fleet')
-  assert.equal(chosen,6)
+  assert.equal(collection[chosen].id,starter)
   assert.equal(rounds.children.length,6)
   assert.deepEqual(rounds.children.map(b=>b.disabled),[false,true,true,true,true,true])
   fields.get('careerStart').onclick()
@@ -207,8 +217,9 @@ test('the offline menu navigates all pages and keeps previews separate from play
   fields.get('fleetToggle').onclick()
   assert.equal(fleet.children.length,12)
   assert.ok(fleet.children.at(-1).disabled)
-  fleet.children[1].onclick()
-  assert.equal(chosen,8)
+  assert.equal(collection[0].id,'toyota-supra')
+  fleet.children[0].onclick()
+  assert.equal(collection[chosen].id,'toyota-supra')
   assert.equal(fields.get('balance').textContent,'1,000 CR')
   assert.equal(fleet.hidden,true)
   esc()
