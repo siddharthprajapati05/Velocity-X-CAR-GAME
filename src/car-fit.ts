@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { HALF_CAR, lengthScale } from './driving.ts'
 import { rigWheels, wheelParts } from './wheels.ts'
+import { prepareSupra } from './supra.ts'
 import { prepareAudi } from './audi-r8.ts'
 
 // The source GLBs use different units, pivots and local axes. Work in metres
@@ -17,7 +18,8 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
   car.updateMatrixWorld(true)
 
   const originalHeight = size.y*scale
-  const extra = originalHeight*0.15
+  // Preserve the Mk4 roofline and side glass at their original aspect ratio.
+  const extra = id==='toyota-supra' ? 0 : originalHeight*0.15
   const sill = Math.min(0.70,originalHeight*0.68)
   const stretch = 1 + extra/(originalHeight-sill)
   const world = new T.Vector3()
@@ -71,6 +73,7 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
     mesh.geometry = geometry
   })
   if (id==='audi-r8') meshes.forEach(prepareAudi)
+  if (id==='toyota-supra') prepareSupra(car,meshes)
   const wheels = parts ? rigWheels(car,meshes,parts) : []
   // Move whole axles with the arches so rims and tyres remain circular.
   if (longitudinal!==1) {

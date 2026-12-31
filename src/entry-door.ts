@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mountSupraDoor } from './supra.ts'
 import { mountAudiDoor } from './audi-r8.ts'
 import { lengthScale } from './driving.ts'
 
@@ -14,7 +15,7 @@ const doors:Record<string,[number,number,number,number,number,number,number,numb
   'nissan-gt-r-r35':[.61,-.57,.26,.98,1.35,.84,.84,-.51],
   'bmw-m3':[.68,-.24,.28,.96,1.44,.83,.85,-.07],
   'koenigsegg-jesko':[.76,-.39,.23,.73,1.08,.89,.72,-.22,'lift'],
-  'toyota-supra':[.61,-.58,.31,.9,1.3,.84,.76,-.48],
+  'toyota-supra':[.607,-.645,.314,.86,1.24,.84,.756,-.463],
   'ford-mustang':[.65,-.58,.24,.94,1.32,.84,.77,-.41],
   'audi-r8':[.76,-.48,.23,.86,1.26,.88,.68,-.35],
   'pagani-huayra':[.75,-.36,.22,.74,1.13,.86,.69,-.28,'lift']
@@ -24,6 +25,7 @@ const doors:Record<string,[number,number,number,number,number,number,number,numb
 // cars have thick headliners or raised seat backs, independent of roof height.
 const headroom:Record<string,[number,number]>={
   'lamborghini-aventador':[.83,.064],
+  'toyota-supra':[.982,-.188],
   'bugatti-chiron':[.968,.122],
   'mclaren-p1':[.92,.04],
   'ferrari-laferrari':[.89,-.022],
@@ -81,8 +83,10 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   const scale=lengthScale(id)
   const front=frontZ*scale,rear=rearZ*scale,handleZ=gripZ*scale
   const lift=style==='lift'
-  // Keep the longer Porsche door within arm's reach when fully open.
-  const swing=id==='porsche-911-gt3-rs'?Math.asin(Math.sin(.99)/scale):id==='bmw-m3'?1.1:.99
+  // Keep the interior pull within arm's reach when the door is fully open.
+  const swing=id==='porsche-911-gt3-rs' || id==='bugatti-chiron'
+    ? Math.asin(Math.sin(.99)/scale)
+    : id==='audi-r8' ? .86 : id==='bmw-m3' ? 1.1 : .99
   const hinge=new T.Group(), panel=new T.Group()
   hinge.name='Driver door'
   hinge.position.set(width-.04,lift?belt-.06:sill,front)
@@ -94,7 +98,8 @@ export function entryDoor(rig:T.Group,car:T.Group,id:string){
   const inverse=rig.matrixWorld.clone().invert()
   const center=(rear+front)/2
   const door=id==='audi-r8'
-    ? mountAudiDoor(car,panel,inverse)
+    ? mountAudiDoor(car,panel,inverse,scale)
+    : id==='toyota-supra' ? mountSupraDoor(rig,car,panel,inverse)
     : mountClippedDoor(car,panel,inverse,front,rear,sill,belt,roof,width,scale)
   const outerGrip=new T.Vector3(width+.025,handleY,handleZ)
   const panelWorld=new T.Matrix4()

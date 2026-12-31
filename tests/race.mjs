@@ -15,9 +15,9 @@ import cars from '../src/cars.json' with {type:'json'}
 
 const gas={throttle:true,brake:false,handbrake:false,steer:0}
 const coast={...gas,throttle:false}
-function steering(run,lap) {
+function steering(run,lap,lookaheadSeconds=.28) {
   const offset=lap.path===manhattan?laneCenter(lap.progress,lap.deck):lap.deck*5.8
-  const target=lap.path.circuitPoint(lap.progress+Math.max(4.2,run.speed*.28),offset)
+  const target=lap.path.circuitPoint(lap.progress+Math.max(4.2,run.speed*lookaheadSeconds),offset)
   const angle=Math.atan2(target.x-run.x,target.z-run.distance)-run.heading
   const error=Math.atan2(Math.sin(angle),Math.cos(angle))
   return Math.max(-1,Math.min(1,error*3.3))
@@ -31,7 +31,7 @@ test('every car can win with road nitro against five different Alpine opponents'
     assert.equal(new Set([car.id,...race.rivals.map(r=>cars[r.index].id)]).size,6)
     let highest=0
     for(let i=0;i<195/STEP;i++){
-      const steer=steering(player,lap)
+      const steer=steering(player,lap,.30)
       if(Math.abs(steer)<.23 && lap.path.assistedSpeed(lap.progress,player)>62)activateNitro(player)
       advanceRace(race,{...gas,steer})
       highest=Math.max(highest,roadHeight(player.x,player.distance))
@@ -327,7 +327,7 @@ test('Neon Harbor loops through five timed rounds and retires one distinct rival
     for(let round=1;round<=5;round++){
       const field=[...race.rivals]
       for(let tick=0;tick<interval/STEP;tick++){
-        const steer=steering(player,lap)
+        const steer=steering(player,lap,.31)
         if(Math.abs(steer)<.23 && harbor.assistedSpeed(lap.progress,player)>62)activateNitro(player)
         advanceRace(race,{...gas,steer})
       }

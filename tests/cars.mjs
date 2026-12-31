@@ -41,9 +41,12 @@ for (const {id,source,yaw} of cars) {
     const {height,wheels}=fitCar(scene,yaw,id)
     const bounds=new Box3().setFromObject(scene,true)
     const fitted=bounds.getSize(new Vector3())
-    const expected=size.y*4.4/size.z*1.15
+    const expected=size.y*4.4/size.z*(id==='toyota-supra'?1:1.15)
     assert.ok(Math.abs(fitted.y-expected)<0.001 && Math.abs(height-expected)<0.001)
-    const length=id==='porsche-911-gt3-rs'?5.28:id==='bmw-m3'?4.84:4.4
+    const length={
+      'porsche-911-gt3-rs':5.28,'audi-r8':5.06,'bmw-m3':5.082,
+      'ford-mustang':4.62,'nissan-gt-r-r35':4.62,'bugatti-chiron':4.532
+    }[id]??4.4
     assert.ok(Math.abs(bounds.min.y)<0.001 && Math.abs(fitted.z-length)<0.001)
     assert.ok(Math.abs(fitted.x-size.x*4.4/size.z)<0.001)
     checkDriver(scene,height,id)
@@ -124,9 +127,20 @@ for (const {id,source,yaw} of cars) {
     for (const [mesh,mat] of original)assert.equal(mesh.material,mat)
     painter.dispose()
     assert.equal(wheels.length,4)
+    // Front and rear axle positions and tyre radii in metres.
+    const axles={
+      'audi-r8':[1.384,-1.586,.312,.312],
+      'bugatti-chiron':[1.358,-1.216,.313,.328],
+      'nissan-gt-r-r35':[1.366,-1.363,.347,.347],
+      'ford-mustang':[1.400,-1.225,.319,.319],
+      'bmw-m3':[1.633,-1.397,.312,.315]
+    }[id]
+    if(axles) for(const {pivot,front,radius} of wheels){
+      assert.ok(Math.abs(pivot.position.z-axles[front?0:1])<.002)
+      assert.ok(Math.abs(radius-axles[front?2:3])<.002)
+    }
     if(id==='bmw-m3' || id==='porsche-911-gt3-rs') for(const {pivot,front,axle} of wheels){
-      const [frontZ,rearZ]=id==='bmw-m3'?[1.555,-1.331]:[1.434,-1.402]
-      assert.ok(Math.abs(pivot.position.z-(front?frontZ:rearZ))<.002)
+      if(id==='porsche-911-gt3-rs')assert.ok(Math.abs(pivot.position.z-(front?1.434:-1.402))<.002)
       const tyre=axle.children.find(m=>m.material.name===(id==='bmw-m3'?'wheel_tire_opaque':'Scene_-_Root.002'))
       const diameter=new Box3().setFromObject(tyre,true).getSize(new Vector3())
       assert.ok(Math.abs(diameter.y-diameter.z)<.002)
@@ -143,6 +157,51 @@ for (const {id,source,yaw} of cars) {
     assert.ok(wheels.every(wheel=>wheel.axle.rotation.x<0))
   })
 }
+
+test('Supra has one continuous skin below the lock and opens at the original curved seam',async()=>{
+  const id='toyota-supra'
+  const {scene:car}=await loader.loadAsync(embedded[id])
+  const {height}=fitCar(car,0,id)
+  const painter=createPainter(car,id,height)
+  const rig=new Group()
+  rig.add(car)
+  const ray=new Raycaster(new Vector3(),new Vector3(-1,0,0))
+  function side(y,z){
+    ray.ray.origin.set(3,y,z)
+    return ray.intersectObject(rig)
+  }
+  const shell=side(.55,0)[0].object
+  const original=shell.geometry
+  const rear=side(.6,-.79)[0].point
+  const quarter=side(.93,-.74)[0].point
+  for(const finish of [null,{color:'#155bf0',finish:'gloss'}]){
+    painter.apply(finish)
+    const door=entryDoor(rig,car,id)
+    for(const amount of [0,.5,1,0]){
+      door.move(amount)
+      rig.updateMatrixWorld(true)
+      assert.ok(side(.6,-.79)[0].point.distanceTo(rear)<1e-5)
+      assert.ok(side(.93,-.74)[0].point.distanceTo(quarter)<1e-5)
+      const paint=side(.55,0)[0],glass=side(.96,0)[0]
+      assert.equal(paint.object.material,shell.material)
+      assert.equal(paint.object.geometry.attributes.paintHeight,original.attributes.paintHeight)
+      assert.equal(glass.object.material.transparent,true)
+      assert.ok(paint.point.x>.8+amount*.65 && glass.point.x>.64+amount*.58)
+      if(!amount){
+        assert.equal(side(.59,-.63).filter(h=>h.point.x>.8).length,1,'no overlapping faces below the latch')
+        assert.ok(paint.point.x<.87 && glass.point.x<.72)
+      }else if(amount===1){
+        assert.ok(side(.46,-.15)[0].point.x<.61,'clear opening into the seat')
+        assert.ok(side(.55,0).some(h=>h.object.name==='Supra door trim' && h.point.x>1.3))
+      }
+    }
+    door.dispose()
+    assert.equal(shell.geometry,original)
+    assert.equal(rig.children.length,1)
+    assert.equal(side(.59,-.63).filter(h=>h.point.x>.8).length,1)
+  }
+  painter.dispose()
+})
 
 test('Audi R8 keeps solid panels and opens only the driver door',async()=>{
   const id='audi-r8'

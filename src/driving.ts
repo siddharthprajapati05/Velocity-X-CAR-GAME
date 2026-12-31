@@ -4,7 +4,10 @@ import type { Crash, Impact } from './impact.ts'
 export const HALF_CAR = 2.2
 export function lengthScale(id?:string) {
   if (id==='porsche-911-gt3-rs') return 1.2
-  if (id==='bmw-m3') return 1.1
+  if (id==='audi-r8') return 1.15
+  if (id==='bmw-m3') return 1.155
+  if (id==='ford-mustang' || id==='nissan-gt-r-r35') return 1.05
+  if (id==='bugatti-chiron') return 1.03
   return 1
 }
 export const STEP = 1 / 120

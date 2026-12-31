@@ -51,7 +51,7 @@ export function prepareAudi(mesh:T.Mesh) {
 
 // Swap indices only during entry. Both halves use the current finish and
 // its vertex attributes, which the garage adds after the car is fitted.
-export function mountAudiDoor(car:T.Group,panel:T.Group,inverse:T.Matrix4){
+export function mountAudiDoor(car:T.Group,panel:T.Group,inverse:T.Matrix4,scale:number){
   const originals=new Map<T.Mesh,T.BufferGeometry>()
   car.traverseVisible(mesh=>{
     if(!(mesh instanceof T.Mesh))return
@@ -67,7 +67,7 @@ export function mountAudiDoor(car:T.Group,panel:T.Group,inverse:T.Matrix4){
     panel.add(part)
   })
   return {
-    innerGrip:new T.Vector3(.68,.61,.43),
+    innerGrip:new T.Vector3(.68,.61,.43*scale),
     clip:undefined,
     dispose(){
       for(const [mesh,source] of originals)mesh.geometry=source

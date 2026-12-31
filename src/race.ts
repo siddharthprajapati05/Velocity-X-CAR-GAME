@@ -7,7 +7,7 @@ import { harbor } from './harbor/route.ts'
 import { desert } from './desert/route.ts'
 import { advanceTraffic, passingLine, trafficContact } from './nyc/traffic.ts'
 import { japanPickups, calderaPickups, cityPickups, desertPickups, harborPickups, collectNitro, pickups } from './pickups.ts'
-import { activateNitro, bounce, contact, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
+import { activateNitro, bounce, contact, HALF_CAR, NITRO_TICKS, STEP, newRun, type Input, type Run } from './driving.ts'
 import { laneCenter, manhattan } from './nyc/route.ts'
 import { constrainToTrack, finishTrialStep, moveTrial, newTrialRun } from './trial-route.ts'
 import cars from './catalog.ts'
@@ -35,6 +35,8 @@ export function newRace(player:Run, playerLap:ReturnType<typeof newTrialRun>, id
     // Keep cornering grip competitive across the different player car presets.
     run.handling = Math.max(player.handling*0.97,Math.min(player.handling*1.03,run.handling))
     run.x = lanes[lane]
+    // Align each rival's front bumper with the grid mark.
+    progress-=run.halfLength-HALF_CAR
     run.distance = progress
     return {slot:i,index,run,lap:newTrialRun(progress,playerLap.path,playerLap.traffic,playerLap.glass),lane,pace,delay:0.08+0.03*i,
       topSpeed:kmh/3.6,changeDuration,avoidance:0,fromOffset:lanes[lane],changeAt:-changeDuration,thinkAt:3.8+0.13*i}

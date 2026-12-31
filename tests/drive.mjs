@@ -34,23 +34,31 @@ test('garage specs match each car on the starting straight and first bend',()=>{
   assert.ok(carSpecs('bugatti-chiron').topSpeed>carSpecs('toyota-supra').topSpeed)
 })
 
-test('Porsche and BMW bumpers touch at 5.06 metres',()=>{
+test('Porsche and BMW bumpers touch at 5.181 metres',()=>{
   const porsche=newRun('porsche-911-gt3-rs'),bmw=newRun('bmw-m3')
-  bmw.distance=5.05
+  bmw.distance=5.171
   assert.ok(Math.abs(contact(porsche,bmw).depth-.01)<1e-8)
-  bmw.distance=5.07
+  bmw.distance=5.191
   assert.equal(contact(porsche,bmw),undefined)
 })
 
-test('BMW bumpers touch a standard car at 4.62 metres in either order',()=>{
-  const bmw=newRun('bmw-m3'),other=newRun('audi-r8')
-  other.distance=4.6
+test('BMW bumpers touch a standard car at 4.741 metres in either order',()=>{
+  const bmw=newRun('bmw-m3'),other=newRun('toyota-supra')
+  other.distance=4.721
   for(const [a,b] of [[bmw,other],[other,bmw]])assert.ok(Math.abs(contact(a,b).depth-.02)<1e-8)
-  other.distance=4.63
+  other.distance=4.751
   assert.equal(contact(bmw,other),undefined)
   bmw.yaw=Math.PI/2
   other.distance=3.19
   assert.ok(Math.abs(contact(bmw,other).depth-.01)<1e-8)
+})
+
+test('Audi R8 bumpers touch a standard car at 4.73 metres',()=>{
+  const audi=newRun('audi-r8'),other=newRun('toyota-supra')
+  other.distance=4.72
+  assert.ok(Math.abs(contact(audi,other).depth-.01)<1e-8)
+  other.distance=4.74
+  assert.equal(contact(audi,other),undefined)
 })
 
 function createRun(id='bmw-m3') {
