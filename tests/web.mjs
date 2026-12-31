@@ -18,6 +18,7 @@ test('hosted edition loads a small entry and only preloads the home Aventador',(
   assert.ok(!html.includes('window.models='))
   assert.ok(assets.some(name=>name.startsWith('test-drive-')))
   assert.ok(!initial.some(path=>path.includes('test-drive-')))
+  assert.ok(!assets.some(name=>/^(home-driver|driver-face|driver-profile)/.test(name)))
   assert.ok(!assets.some(name=>/\.(glb|map|html)$/.test(name)))
   for(const file of ['THIRD_PARTY.txt','public/models/cars/SOURCES.md','src/trial-assets/SOURCES.md']){
     assert.ok(read('notices.txt').includes(readFileSync(file)))

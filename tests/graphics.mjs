@@ -40,12 +40,11 @@ test('pause controls persist choices, with blur disabled on Low and restored abo
   delete globalThis.window
 })
 
-test('pixel budgets remain bounded on 4K displays and driver closeups',()=>{
+test('pixel budgets remain bounded on 4K displays',()=>{
   let prev=0
   for(const [key,preset] of Object.entries(presets)){
-    const ratio=resolution(3840,2160,key,false)
+    const ratio=resolution(3840,2160,key)
     assert.ok(ratio>prev && ratio*ratio*3840*2160<=preset.pixels+1)
-    assert.ok(resolution(3840,2160,key,true)**2*3840*2160<=1280001)
     prev=ratio
   }
 })

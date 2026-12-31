@@ -1,14 +1,13 @@
 import { outlets } from '../src/exhaust-flames.ts'
 import { createPainter, damagePaint, paintShades, palette, savePaint, savedPaint } from '../src/paint.ts'
+import { footprint, frameCar, previewPitch, previewYaw, showCabin } from '../src/showroom.ts'
 import { fitCar } from '../src/car-fit.ts'
 import { poseWheels } from '../src/wheels.ts'
 import assert from 'node:assert/strict'
 import {test,after} from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { Box3, Group, Raycaster, ShaderLib, Texture, Vector3 } from 'three'
-import { entryDoor } from '../src/entry-door.ts'
-import { entryDriver } from '../src/entry-driver.ts'
+import { Box3, Group, PerspectiveCamera, Raycaster, ShaderLib, Vector3 } from 'three'
 import {loader,draco} from './load.mjs'
 import cars from '../src/cars.json' with {type:'json'}
 
@@ -49,7 +48,23 @@ for (const {id,source,yaw} of cars) {
     }[id]??4.4
     assert.ok(Math.abs(bounds.min.y)<0.001 && Math.abs(fitted.z-length)<0.001)
     assert.ok(Math.abs(fitted.x-size.x*4.4/size.z)<0.001)
-    checkDriver(scene,height,id)
+    // Check both portrait and desktop framing throughout a full drag.
+    const outline=footprint(scene)
+    for(const aspect of [1.25,1.8]){
+      const camera=new PerspectiveCamera(23.5,aspect,.1,80)
+      const point=new Vector3()
+      for(let step=0;step<24;step++){
+        const pitch=step%2 ? .38 : .06
+        frameCar(camera,outline,height,step*Math.PI/12,pitch)
+        camera.updateMatrixWorld()
+        for(const v of outline){
+          point.set(v.x,height/2,v.y).project(camera)
+          assert.ok(Math.abs(point.x)<.96 && Math.abs(point.y)<.95,id+' must fit at angle '+step)
+          point.set(v.x,0,v.y).project(camera)
+          assert.ok(point.y>-.83,id+' must leave room below the tyres')
+        }
+      }
+    }
     // A flame should start at a recessed opening, close to its surrounding lip.
     const ray=new Raycaster(new Vector3(),new Vector3(0,0,1))
     for(const [x,y,z,rx,ry] of outlets[id]){
@@ -68,6 +83,7 @@ for (const {id,source,yaw} of cars) {
     assert.ok(triangles>10000)
     const original=new Map()
     scene.traverse(m=>{if(m.isMesh)original.set(m,m.material)})
+    checkCabin(scene,height,id,original)
     const painter=createPainter(scene,id,height)
     assert.ok(painter)
     painter.apply({color:'#02fc7a',finish:'gloss'})
@@ -87,6 +103,26 @@ for (const {id,source,yaw} of cars) {
     }
     // A body paint selection should cover most of the exterior footprint.
     assert.ok(paintedBounds.getSize(new Vector3()).z>3.6)
+    assert.equal(!!painter.accent,id!=='toyota-supra')
+    if(painter.accent){
+      painter.accent.apply({color:'#ff3399',finish:'matte',shade:-2})
+      const trim=[...original.keys()].filter(m=>m.material!==original.get(m) && !custom.includes(m))
+      assert.ok(trim.length>0)
+      for(const mesh of trim){
+        assert.equal(mesh.material.color.getHexString(),'ff3399')
+        assert.equal(mesh.material.shade.value,-.24)
+        assert.doesNotMatch(mesh.name+' '+original.get(mesh).name,/glass|lights?|tyres?|tires?|window/i)
+      }
+      if(id==='bugatti-chiron')assert.ok(trim.some(m=>original.get(m).name==='CSR2_CarPaint'))
+      if(id==='lamborghini-aventador')assert.ok(trim.some(m=>m.name==='hood__Trunk'))
+      painter.apply(null)
+      for(const mesh of custom)assert.equal(mesh.material,original.get(mesh))
+      for(const mesh of trim)assert.equal(mesh.material.color.getHexString(),'ff3399')
+      painter.apply({color:'#02fc7a',finish:'gloss'})
+      painter.accent.apply(null)
+      for(const mesh of trim)assert.equal(mesh.material,original.get(mesh))
+      for(const mesh of custom)assert.equal(mesh.material.color.getHexString(),'02fc7a')
+    }
     for(const wheel of wheels)wheel.pivot.traverse(m=>{
       if(m.isMesh)assert.equal(m.material,original.get(m))
     })
@@ -158,87 +194,60 @@ for (const {id,source,yaw} of cars) {
   })
 }
 
-test('Supra has one continuous skin below the lock and opens at the original curved seam',async()=>{
+test('Supra keeps its continuous skin below the lock and transparent side glass after repainting',async()=>{
   const id='toyota-supra'
   const {scene:car}=await loader.loadAsync(embedded[id])
   const {height}=fitCar(car,0,id)
   const painter=createPainter(car,id,height)
-  const rig=new Group()
-  rig.add(car)
+  car.updateMatrixWorld(true)
   const ray=new Raycaster(new Vector3(),new Vector3(-1,0,0))
   function side(y,z){
     ray.ray.origin.set(3,y,z)
-    return ray.intersectObject(rig)
+    return ray.intersectObject(car)
   }
   const shell=side(.55,0)[0].object
-  const original=shell.geometry
   const rear=side(.6,-.79)[0].point
   const quarter=side(.93,-.74)[0].point
   for(const finish of [null,{color:'#155bf0',finish:'gloss'}]){
     painter.apply(finish)
-    const door=entryDoor(rig,car,id)
-    for(const amount of [0,.5,1,0]){
-      door.move(amount)
-      rig.updateMatrixWorld(true)
-      assert.ok(side(.6,-.79)[0].point.distanceTo(rear)<1e-5)
-      assert.ok(side(.93,-.74)[0].point.distanceTo(quarter)<1e-5)
-      const paint=side(.55,0)[0],glass=side(.96,0)[0]
-      assert.equal(paint.object.material,shell.material)
-      assert.equal(paint.object.geometry.attributes.paintHeight,original.attributes.paintHeight)
-      assert.equal(glass.object.material.transparent,true)
-      assert.ok(paint.point.x>.8+amount*.65 && glass.point.x>.64+amount*.58)
-      if(!amount){
-        assert.equal(side(.59,-.63).filter(h=>h.point.x>.8).length,1,'no overlapping faces below the latch')
-        assert.ok(paint.point.x<.87 && glass.point.x<.72)
-      }else if(amount===1){
-        assert.ok(side(.46,-.15)[0].point.x<.61,'clear opening into the seat')
-        assert.ok(side(.55,0).some(h=>h.object.name==='Supra door trim' && h.point.x>1.3))
-      }
-    }
-    door.dispose()
-    assert.equal(shell.geometry,original)
-    assert.equal(rig.children.length,1)
-    assert.equal(side(.59,-.63).filter(h=>h.point.x>.8).length,1)
+    assert.ok(side(.6,-.79)[0].point.distanceTo(rear)<1e-5)
+    assert.ok(side(.93,-.74)[0].point.distanceTo(quarter)<1e-5)
+    const paint=side(.55,0)[0],glass=side(.96,0)[0]
+    assert.equal(paint.object,shell)
+    assert.ok(shell.geometry.hasAttribute('paintHeight'))
+    assert.equal(glass.object.material.transparent,true)
+    assert.ok(paint.point.x>.8 && paint.point.x<.87 && glass.point.x>.64 && glass.point.x<.72)
+    assert.equal(side(.59,-.63).filter(h=>h.point.x>.8).length,1,'no overlapping faces below the latch')
   }
   painter.dispose()
 })
 
-test('Audi R8 keeps solid panels and opens only the driver door',async()=>{
+test('Audi R8 keeps solid body panels and transparent windows after repainting',async()=>{
   const id='audi-r8'
   const {scene:car}=await loader.loadAsync(embedded[id])
   const {height}=fitCar(car,0,id)
   const painter=createPainter(car,id,height)
-  const rig=new Group()
-  rig.add(car)
+  car.updateMatrixWorld(true)
   const ray=new Raycaster(new Vector3(),new Vector3(-1,0,0))
   function side(y,z){
     ray.ray.origin.set(3,y,z)
-    return ray.intersectObject(rig)[0]
+    return ray.intersectObject(car)[0]
   }
+  const shell=side(.55,.3).object
+  const blade=side(.38,-.41).object
   for(const paint of [null,{color:'#155bf0',finish:'gloss'}]){
     painter.apply(paint)
-    const shell=side(.55,.3).object
-    const original=shell.geometry
-    const blade=side(.38,-.41).object
     for(const {material} of [shell,blade]){
       assert.equal(material.transparent,false)
       assert.equal(material.opacity,1)
       assert.equal(material.depthWrite,true)
     }
-    const door=entryDoor(rig,car,id)
-    for(const amount of [0,1,0]){
-      door.move(amount)
-      rig.updateMatrixWorld(true)
-      const panel=side(.55,.3),glass=side(1.09,0)
-      assert.equal(panel.object.material,shell.material)
-      assert.equal(panel.object.geometry.attributes.paintHeight,original.attributes.paintHeight)
-      assert.equal(glass.object.material.transparent,true)
-      assert.equal(side(.38,-.41).object,blade,'rear side blade stays on the car')
-      for(const hit of [panel,glass])assert.ok(amount?hit.point.x>1.5:hit.point.x<1)
-    }
-    door.dispose()
-    assert.equal(shell.geometry,original)
-    assert.equal(side(.55,.3).object,shell)
+    const panel=side(.55,.3),glass=side(1.09,0)
+    assert.equal(panel.object,shell)
+    assert.ok(shell.geometry.hasAttribute('paintHeight'))
+    assert.equal(glass.object.material.transparent,true)
+    assert.equal(side(.38,-.41).object,blade)
+    assert.ok(panel.point.x<1 && glass.point.x<1)
   }
   painter.dispose()
 })
@@ -268,6 +277,8 @@ test('paint persists per vehicle and resets independently',async()=>{
     assert.equal(storage.get('zero-gravity.paint.bmw-m3'),'null')
     savePaint(first,custom)
     savePaint(second,{color:'#1a437a',finish:'matte',shade:3})
+    assert.equal(savedPaint(first,'accent'),null)
+    savePaint(second,custom,'accent')
     const reloaded=await import('../src/paint.ts?reloaded')
     assert.equal(reloaded.savedPaint('bmw-m3'),null)
     assert.deepEqual(reloaded.savedPaint(first),custom)
@@ -275,6 +286,9 @@ test('paint persists per vehicle and resets independently',async()=>{
     assert.equal(reloaded.savedPaint(second).shade,3)
     savePaint(first,null)
     assert.equal(reloaded.savedPaint(first),null)
+    assert.deepEqual(reloaded.savedPaint(second,'accent'),custom)
+    savePaint(second,null,'accent')
+    assert.equal(reloaded.savedPaint(second,'accent'),null)
     assert.equal(savedPaint(second).finish,'matte')
   } finally {delete globalThis.localStorage}
   savePaint(first,custom)
@@ -288,91 +302,35 @@ test('showroom is embedded in the standalone game',async()=>{
   assert.ok(html.includes('id="restore"'))
 })
 
-test('intro face uses the embedded front and profile portraits on a continuous mesh',async()=>{
+test('archived driver portraits stay out of the offline game',async()=>{
   for(const name of ['driver-face','driver-profile']){
-    assert.ok(html.includes(await readFile('src/'+name+'.jpg','base64')),name)
+    assert.ok(!html.includes(await readFile('src/'+name+'.jpg','base64')),name)
   }
-  const actor=new Group(),front=new Texture(),profile=new Texture()
-  const driver=entryDriver(actor,front,profile)
-  const face=actor.getObjectByName('Driver face')
-  const hair=actor.getObjectByName('Swept hair')
-  assert.ok(!face.receiveShadow)
-  assert.equal(face.geometry.drawRange.count,hair.geometry.drawRange.start)
-  const {position,normal,uv,sidePortrait}=face.geometry.attributes
-  assert.equal(normal,hair.geometry.attributes.normal)
-  assert.equal(position,hair.geometry.attributes.position)
-  for(const attr of [uv,sidePortrait]){
-    assert.equal(attr.count,position.count)
-    assert.ok(attr.array.every(x=>x>=0 && x<=1))
-  }
-  let cheekBlend=false
-  for(let i=0;i<position.count;i++){
-    const weight=sidePortrait.getZ(i)
-    if(Math.abs(position.getY(i))>.04)continue
-    if(position.getZ(i)>.093)assert.equal(weight,0)
-    if(position.getZ(i)<0)assert.equal(weight,1)
-    if(weight>.2 && weight<.8)cheekBlend=true
-  }
-  assert.ok(cheekBlend)
-  for(const mesh of [face,hair]){
-    const shader={...ShaderLib.standard,uniforms:{}}
-    mesh.material.onBeforeCompile(shader)
-    assert.equal(mesh.material.map,front)
-    assert.equal(shader.uniforms.profileMap.value,profile)
-    assert.match(shader.vertexShader,/vSidePortrait=sidePortrait/)
-    assert.match(shader.fragmentShader,/mix\(faceColor,sideColor,vSidePortrait.z\)/)
-  }
-  driver.dispose()
 })
 
-function checkDriver(car,height,id){
-  const rig=new Group(),actor=new Group(),portrait=new Texture()
-  rig.add(car,actor)
-  const entry=entryDriver(actor,portrait)
-  const door=entryDoor(rig,car,id)
-  function triangles(group){
-    let count=0
-    group.traverseVisible(mesh=>{
-      if(!mesh.isMesh)return
-      const g=mesh.geometry
-      count+=Math.min((g.index??g.attributes.position).count,g.drawRange.count)/3
-    })
-    return count
-  }
-  assert.ok(triangles(actor)<40000,'driver triangle budget')
-  assert.ok(triangles(door.hinge)<triangles(car)*.2,id+' moving panel excludes unrelated bodywork')
-  const panels=door.hinge.children[0].children.filter(m=>m.isMesh)
-  assert.ok(panels.length>0,id+' has visible exterior door geometry')
-  const head=actor.getObjectByName('Driver head')
-  assert.equal(head.getObjectByName('Driver face').material.map,portrait)
-  assert.ok(head.getObjectByName('Swept hair'))
-  assert.equal(actor.getObjectByName('Helmet'),undefined)
-  assert.equal(actor.getObjectByName('Smoked visor'),undefined)
-  const gloves=['Right glove','Left glove'].map(name=>actor.getObjectByName(name))
-  const boots=['Right boot','Left boot'].map(name=>actor.getObjectByName(name))
-  const fingers=gloves.map(g=>g.children.find(mesh=>mesh.isSkinnedMesh).skeleton.bones)
-  assert.ok(fingers.every(bones=>bones.length===15))
-  const resting=fingers[0][1].rotation.z
-  const palm=new Vector3()
-  for(let tick=0;tick<=126;tick++){
-    const t=tick/30
-    entry.pose(t,door,height)
-    if(t<2.44)assert.ok(Math.abs(Math.min(...boots.map(b=>b.position.y))-.09)<.001,id+' support foot')
-    // The glove's palm is 86 mm from its wrist pivot along its local -Y.
-    for(const hand of [0,1]){
-      if(hand===0 ? t<.72 || t>1.15 : t<3.13 || t>3.62)continue
-      const glove=gloves[hand]
-      palm.set(0,-.086,0).applyQuaternion(glove.quaternion).add(glove.position)
-      assert.ok(palm.distanceTo(door.grip(hand===1))<.008,id+' grip at '+t)
-      assert.ok(Math.abs(fingers[hand][1].rotation.z-resting)>.35)
+function checkCabin(scene,height,id,original){
+  const restore=showCabin(scene,id)
+  scene.updateMatrixWorld(true)
+  for(const x of [-.34,.34]){
+    // Find the upper seat back from inside, then look at it from both
+    // preview distances. A pillar or mirror must not block the view.
+    const inside=new Vector3(x,height*.74,0)
+    const seat=new Raycaster(inside,new Vector3(0,0,-1)).intersectObject(scene)[0]
+    assert.ok(seat && seat.point.z>-.55,id+' missing seat at '+x)
+    for(const radius of [8,10]){
+      const eye=new Vector3().setFromSphericalCoords(radius,Math.PI/2-previewPitch,previewYaw(id))
+      eye.y+=height/2
+      const hits=new Raycaster(eye,seat.point.clone().sub(eye).normalize()).intersectObject(scene)
+      const layers=hits.findIndex(({object})=>!original.has(object) || object.material===original.get(object))
+      assert.ok(layers>0 && hits[layers].point.distanceTo(seat.point)<.06,id+' obstructed seat at '+x)
+      let transmission=1
+      for(const {object:{material}} of hits.slice(0,layers)){
+        assert.ok(material.transparent && !material.depthWrite)
+        transmission*=1-material.opacity
+      }
+      assert.ok(transmission>.75,id+' window too dark')
     }
   }
-  const top=new Box3().setFromObject(head,true).max.y
-  assert.ok(top<height,id+' seated head clears roof height')
-  entry.dispose()
-  door.dispose()
-  const retry=entryDoor(rig,car,id)
-  panels.forEach((panel,i)=>assert.equal(retry.hinge.children[0].children[i].geometry,panel.geometry))
-  retry.dispose()
-  rig.remove(car)
+  restore()
+  scene.traverse(m=>{if(m.isMesh)assert.equal(m.material,original.get(m))})
 }

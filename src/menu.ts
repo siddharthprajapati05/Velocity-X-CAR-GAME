@@ -34,7 +34,7 @@ const previews={
 }
 type Preview=keyof typeof previews
 type EventMode='race'|'trial'|Preview
-export type Page='career'|'home'|'garage'|'modes'|'maps'|Preview
+type Page='career'|'home'|'garage'|'modes'|'maps'|Preview
 const el=(id:string)=>document.getElementById(id)!
 const buttons=(selector:string)=>Array.from(document.querySelectorAll<HTMLButtonElement>(selector))
 
@@ -176,7 +176,7 @@ export function createMenu(){
     el('maps').hidden=next!=='maps'
     el('preview').hidden=!preview
     for(const tab of buttons('.tabs button')){
-      if(tab.dataset.go===(preview||next==='career'?'modes':next))tab.setAttribute('aria-current','page')
+      if(tab.dataset.go===(preview?'modes':next))tab.setAttribute('aria-current','page')
       else tab.removeAttribute('aria-current')
     }
     window.scrollTo(0,0)
@@ -186,7 +186,7 @@ export function createMenu(){
     menu.onChange()
   }
   for(const button of buttons('[data-go]'))button.onclick=()=>button.dataset.go==='maps'?openMaps('race'):show(button.dataset.go as Page)
-  el('keys').onclick=()=>{if(!busy)dialog.showModal()}
+  el('homeKeys').onclick=el('keys').onclick=()=>{if(!busy)dialog.showModal()}
   dialog.onclick=event=>{if(event.target===dialog)dialog.close()}
   window.addEventListener('keydown',event=>{
     if(document.body.classList.contains('driving') || dialog.open || event.repeat || busy)return

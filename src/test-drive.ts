@@ -10,7 +10,6 @@ import { damagePaint } from './paint.ts'
 import { crashCamera, roadYaw, shutter } from './crash-camera.ts'
 import { crashEffects, poseCrash, suspension } from './crash-effects.ts'
 import { knockdownTicks, slowMotion, wreckTicks, type Impact } from './impact.ts'
-import { driverEntry, entryDuration } from './driver-entry.ts'
 import { japan, heightAt } from './japan/route.ts'
 import { caldera,cover as calderaCover,groundAt,gate,launches,elevation,forks as calderaForks,forkYaw,separation } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
@@ -57,7 +56,7 @@ type Opponent=Model & {rig:T.Group,lamps:ReturnType<typeof vehicleLights>,
 export type ReturnPage='home'|'garage'|'career'|'drift'|'elimination'
 
 
-export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,illuminate?:(night:number,time:number)=>void,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},driverFace?:{front:T.Texture,profile:T.Texture},graphics:Graphics=readGraphics()) {
+export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:ReturnPage)=>void, circuit:{japan?:boolean,caldera?:boolean,harbor?:boolean,city?:boolean,desert?:boolean,sunOffset?:T.Vector3,illuminate?:(night:number,time:number)=>void,scene:T.Scene,sun:T.DirectionalLight,weather?:(dt:number)=>void,prepare?:(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,cars:T.Group[],lap:Lap)=>void},graphics:Graphics=readGraphics()) {
   const {scene,sun,city}=circuit
   const dunes=circuit.desert
   const port=circuit.harbor
@@ -112,17 +111,6 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   let tapSteps=0
   let challenge:Challenge|undefined
   let finishTime=0
-  let entry:ReturnType<typeof driverEntry> | undefined
-  let entryTime=0
-  let entryStarted=false
-  let shadowsReady=false
-  const skipEntry=el('skipEntry')
-  function endEntry(){
-    entry?.dispose()
-    entry=undefined
-    camera.userData.driverIntro=false
-    skipEntry.hidden=true
-  }
   const finish=el('finish')
   const pauseMenu=el('pauseMenu') as HTMLDialogElement
   const restartButton=el('restartDrive') as HTMLButtonElement
@@ -299,17 +287,8 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   }
 
   function restart() {
-    endEntry()
     resetCrash()
     world.reset()
-    const car=rig.children[0] as T.Group
-    if(car.children.length){
-      entry=driverEntry(rig,car,current.id,height,driverFace?.front,driverFace?.profile)
-      entryTime=0
-      entryStarted=shadowsReady=false
-      camera.userData.driverIntro=true
-      skipEntry.hidden=loading
-    }
     if(paused)closePause()
     finish.hidden=true
     finishTime=0
@@ -355,7 +334,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
         scene.add(group)
         opponents.push({car,rig:group,wheels,height,lamps:vehicleLights(group,groupCar.id),
           paint:damagePaint(group,car,groupCar.id,world.reflection),springs:suspension(wheels)})
-        if(entry)updateHUD()
+        updateHUD()
       }
     } catch(error) {
       models.cancel?.()
@@ -367,7 +346,6 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     } finally {
       if(grid===race) {
         loading=false
-        if(entry && !loadFailed)skipEntry.hidden=false
         updateHUD()
       }
     }
@@ -375,7 +353,6 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
 
   function start(index:number,model:Model,raceAssets?:Assets,lightsOn=true,event?:Challenge) {
     challenge=event
-    skipEntry.onclick=endEntry
     el('openPause').onclick=pause
     el('resumeDrive').onclick=resume
     restartButton.onclick=restart
@@ -414,7 +391,6 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   }
 
   function stop(back:ReturnPage='garage') {
-    endEntry()
     resetCrash()
     world.dispose()
     paint.dispose()
@@ -492,11 +468,6 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       if(!event.repeat)stop(backPage())
       return
     }
-    if(entry && !paused && code==='Enter' && event.type==='keydown'){
-      event.preventDefault()
-      if(!event.repeat)endEntry()
-      return
-    }
     if (!finish.hidden || !driveKeys.has(code)) return
     if(event.type==='keyup') {
       pressed.delete(code)
@@ -515,12 +486,12 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       headlights=!headlights
       updateHUD()
     } else if (code==='KeyN') {
-      if(!entry && !paused && !loading && !loadFailed){
+      if(!paused && !loading && !loadFailed){
         if(race?.countdown)tapLaunch(race)
         else tapNitro(run)
       }
     } else if(code==='KeyQ' || code==='KeyE'){
-      if(!entry && !paused && !loading && !loadFailed)queueTrick(run,trialRun,code==='KeyQ'?'Barrel roll':'Flat 360')
+      if(!paused && !loading && !loadFailed)queueTrick(run,trialRun,code==='KeyQ'?'Barrel roll':'Flat 360')
     } else if (code==='KeyM') {
       sound.toggle()
       updateHUD()
@@ -622,7 +593,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     // A paused frame can still change while opponents load, on resize, or
     // when a player adjusts the camera, lights or graphics in the menu.
     if(paused){
-      const key=[aspect,viewIndex,headlights,opponents.length,loading,!!entry,
+      const key=[aspect,viewIndex,headlights,opponents.length,loading,
         graphics.quality,graphics.lighting,graphics.weather,graphics.motion].join('/')
       if(pausedFrame===key)return
       pausedFrame=key
@@ -637,15 +608,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     }
     let simulated=0
     if (!paused) {
-      if(entry){
-        // Decoding the other five GLBs can block the main thread. Start the
-        // clock on the first ready frame and exclude the loading interval.
-        if(!loading){
-          if(entryStarted)entryTime+=dt
-          entryStarted=true
-        }
-        if(entryTime>=entryDuration || loadFailed)endEntry()
-      }else if (!loading && !loadFailed && !(race?.elimination && run.result)) remainder+=dt
+      if (!loading && !loadFailed && !(race?.elimination && run.result)) remainder+=dt
       const finished=!!run.result
       // Budget wall time per fixed physics tick. A hit partway through
       // a display frame immediately changes the cost of the next tick.
@@ -686,10 +649,10 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       }
       if(race?.elimination && run.result){
         if(!finished)sound.pause()
-      }else if(!entry)setText(el('gear'),sound.update(run.speed,input,!!run.result || !!run.crash,driftIntensity(run),run.boosting || run.burstTicks>0,{
+      }else setText(el('gear'),sound.update(run.speed,input,!!run.result || !!run.crash,driftIntensity(run),run.boosting || run.burstTicks>0,{
         brakingNow:run.brakingNow,airborne:trialRun.airborne
       }))
-      if(!entry)updateHUD()
+      updateHUD()
     }
     const target=crashTarget()
     const cover=shelter(run,trialRun)
@@ -700,7 +663,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     positionCar(rig,run,trialRun)
     springs(run)
     if(!run.crash)poseStunt(rig,trialRun,height,springs,run)
-    racing.draw(race,rig,opponents,!!target || paused || !!entry)
+    racing.draw(race,rig,opponents,!!target || paused)
     const hit=course.draw(run,trialRun,simulated)
     if(hit>0 && !paused)sound.strike(hit)
     const fx=vfx.draw(rig,run,trialRun,simulated,!!target)
@@ -769,31 +732,16 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     }else if(camera.view?.enabled)camera.clearViewOffset()
     racing.finish(camera,race,opponents,rig,paused?0:dt,!!challenge)
     if (!paused) circuit.weather?.(visualTime)
-    const clipping=renderer.localClippingEnabled
-    const shadowUpdates=sun.shadow.autoUpdate
-    if(entry){
-      entry.frame(entryTime,camera,loading)
-      renderer.localClippingEnabled=true
-      // Cars and sun stay fixed on the grid. The driver uses contact
-      // shadows at his feet, so the world shadow map only needs one pass.
-      if(shadowsReady)sun.shadow.autoUpdate=false
-    }
-    try {
-      const field=[rig,...opponents.filter(o=>o.rig.visible).map(o=>o.rig)]
-      camera.userData.lowGraphics=graphics.quality==='low'
-      circuit.prepare?.(renderer,camera,field,trialRun)
-      if(renderer.extensions){
-        world.draw(renderer,camera,field,graphics,env,Math.abs(run.speed),trialRun.airborne || !!run.crash,simulated)
-      }else renderer.render(scene,camera)
-      if(shot && graphics.motion && graphics.quality!=='low')blur.draw(renderer,shot)
-      if(entry)shadowsReady=true
-    } finally {
-      sun.shadow.autoUpdate=shadowUpdates
-      renderer.localClippingEnabled=clipping
-    }
+    const field=[rig,...opponents.filter(o=>o.rig.visible).map(o=>o.rig)]
+    camera.userData.lowGraphics=graphics.quality==='low'
+    circuit.prepare?.(renderer,camera,field,trialRun)
+    if(renderer.extensions){
+      world.draw(renderer,camera,field,graphics,env,Math.abs(run.speed),trialRun.airborne || !!run.crash,simulated)
+    }else renderer.render(scene,camera)
+    if(shot && graphics.motion && graphics.quality!=='low')blur.draw(renderer,shot)
   }
 
-  return {start,key,pause,frame,invalidate,get inIntro(){return !!entry}}
+  return {start,key,pause,frame,invalidate}
 }
 
 export function placeDrivingCamera(camera:T.PerspectiveCamera,view:View,rig:T.Group,yaw:number,roll:number,ratio:number,height:number,extraFov=0,lap?:Lap,halfLength=HALF_CAR) {

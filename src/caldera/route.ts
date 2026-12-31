@@ -13,8 +13,8 @@ caldera.length=10000
 export const gate=550,exit=1180
 export const launches=[240,1930,3150,4940,6550,7440,8590]
 export const bridges=[[1560,2490,23],[4490,5800,35],[6160,8000,26]]
-export const slope=.14
-export const smooth=(x:number)=>x<0?0:x>1?1:x*x*(3-2*x)
+const slope=.14
+const smooth=(x:number)=>x<0?0:x>1?1:x*x*(3-2*x)
 // Both halves use the same race station and height. Spread them out on
 // straight sections only, with level lateral travel at jump and touchdown.
 export const forks=[

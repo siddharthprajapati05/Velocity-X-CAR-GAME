@@ -17,9 +17,11 @@ Both configurations cache content-hashed files under `/assets/` for a year. Leav
 
 ## Main menu
 
-**Home** shows your current car. Use the arrows to change it, **Garage** to customise it, or **Start game** to choose a mode. **Quick Play** and **Time Trial** both open **Choose map**, including from the home shortcuts. Press **Esc** to step back or open **Controls** for the key guide.
+**Home** opens on the Lamborghini Aventador. Use the arrows to change cars, select **Garage** to customise your car or choose **Play** to see all modes. **Quick Play** and **Time Trial** both open the map picker. Press **Esc** to step back. Open **Controls** below Career on Home or from the top navigation for the key guide.
 
-Open **Maps** in the top navigation to preview all ten locations. **Alpine Circuit** is selected each time the map picker opens. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
+Drag the car on Home to rotate it and tilt the view. **Orbit** pauses or resumes the slow camera movement. The headlight button and **H** switch the lights, and the reset arrow restores the starting angle. Automatic motion starts paused if your device requests reduced motion. Hover over a menu button or focus it with **Tab** to see its details.
+
+Open **Maps** from Home or the top navigation to preview all ten locations. **Alpine Circuit** is selected each time the map picker opens. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
 
 Select **Career** from Home or Game modes to start a six-event season. For a solo score challenge, choose **Game modes → Drift Rush**. All twelve cars remain available outside Career.
 
@@ -27,7 +29,7 @@ Select **Career** from Home or Game modes to start a six-event season. For a sol
 
 ## Starting a drive
 
-Races load the five opponents before the intro starts. At the start of each drive or retry, the driver opens the selected car’s door, climbs in and closes it. The camera then moves behind the car. Hold **W** or **↑** during the animation to launch a solo run or start the race countdown. The game clock and opponents wait for the animation to finish. Press **Enter** or click **Skip intro** to skip it. **Esc** pauses the animation.
+Each drive or retry opens directly in the driving view. Hold **W** or **↑** to launch a solo run or start the race countdown. You can hold the key while the five opponents load. The countdown begins as soon as the grid is ready.
 
 ## Race graphics
 
@@ -128,11 +130,13 @@ The sandstone tunnel runs from 1,730 m to 2,730 m. There are 13 nitro canisters 
 
 ## Garage
 
-Home opens with the Lamborghini Aventador selected. Home, Garage and Career list cars from lowest to highest in-game top speed without nitro. Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**.
+Home, Garage and Career list cars from lowest to highest in-game top speed without nitro. Select a thumbnail or press the left and right arrow keys. Drag to orbit, scroll to zoom, or choose **Side view**.
 
 **In-game specs** shows straight-line top speed without nitro, the 0–100 km/h time and the braking distance from 100 km/h. Cornering grip is the lateral acceleration used by the turn assist. The panel also shows the engine cylinder count, automatic gearbox, nitro speed limit and full-tank duration. These values describe the game’s driving and sound models.
 
-Select **Paint** to customise the car. Choose one of eight body colors or use the multicolor **+** to open your system color picker. Each paint blends darker and lighter shades along the bodywork. Move **Shade** left to deepen the color or right to lighten it. The center gives the base shade. Choosing a new color centers the slider. Switch between **Gloss**, **Satin** and **Matte** to change the reflections while keeping your shade. The selected paint travels with your car into races and time trials. The Aventador starts in Solar orange. **Restore original** returns the selected car to its source materials.
+Select **Paint** in the Garage. Choose **Body** for the main paint or **Accents** for the second color, such as the Chiron’s stripes and matching interior trim or the Aventador’s carbon panels. The Supra has body paint only. **Restore body** and **Restore accents** reset each area independently.
+
+Choose one of eight colors or use the multicolor **+** to open your system color picker. Move **Shade** left to deepen the color or right to lighten it. The center gives the base shade. Choosing a new color centers the slider. Switch between **Gloss**, **Satin** and **Matte** to change the reflections while keeping your shade. Both finishes travel with your car into races and time trials. The Supra starts in gloss black and the Aventador in Solar orange. Saved paint choices take priority.
 
 Each car has its own saved paint in browser storage. If storage is blocked, the selection lasts for the current session. Collection thumbnails remain monochrome. [Showroom background and generation prompt](src/SHOWROOM.md)
 
@@ -242,7 +246,7 @@ The rear tyres leave two tracks and a smoke trail. The front wheels countersteer
 
 Engine, tyre and wind sounds run locally in Web Audio. Accelerating brings out the intake growl, with a brief dip on each upshift. Braking adds tyre friction and a short rise in revs on downshifts. The tyre sound fades as you stop and cuts out during jumps. Press **M** to mute or unmute. Pausing silences the drive and returning to the garage stops it.
 
-The Toyota Supra retains its original roofline in the garage and on track. Its driver door follows the curved seam, with separate glass, mirror and interior trim. The other cars have a 15% height increase above the sill. The Porsche 911 GT3 RS is 20% longer and the BMW M3 is 10% longer. Both cars retain their original wheel diameters. The original GLBs and thumbnail renders retain the source proportions.
+The Toyota Supra retains its original roofline in the garage and on track. The other cars have a 15% height increase above the sill. The Porsche 911 GT3 RS is 20% longer and the BMW M3 is 10% longer. Both cars retain their original wheel diameters. The original GLBs and thumbnail renders retain the source proportions.
 
 The track uses fixed-step arcade motion with steering assist, drag, barrier contact and individual acceleration, braking and steering presets. Side swipes push cars apart while preserving speed along the contact surface. Rear-end impacts transfer speed to the car ahead. Times are simulated. In the game, the Porsche 911 GT3 RS measures 5.28 m, the BMW M3 measures 5.082 m, and the Audi R8 measures 5.06 m. The Ford Mustang and Nissan GT-R R35 each measure 4.62 m. The Bugatti Chiron measures 4.532 m. All other cars measure 4.4 m. Front wheels pivot with steering input, and all four wheels roll with the car's movement. The crash model uses estimated masses, normal impact speed, angular motion, gravity and a damped suspension. Panel dents and scratches are rendered on the car and clear on recovery or restart.
 

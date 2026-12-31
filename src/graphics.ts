@@ -31,10 +31,13 @@ export function configureGraphics(resize:()=>void){
   try{storage=window.localStorage}catch{}
   const settings=readGraphics(storage,window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const motion=document.getElementById('motionBlur') as HTMLInputElement
-  function save(){
-    try{storage?.setItem(key,JSON.stringify(settings))}catch{}
+  function syncMotion(){
     motion.disabled=settings.quality==='low'
     motion.checked=settings.motion && !motion.disabled
+  }
+  function save(){
+    try{storage?.setItem(key,JSON.stringify(settings))}catch{}
+    syncMotion()
   }
   for(const field of ['quality','lighting','weather'] as const){
     const input=document.getElementById(field) as HTMLSelectElement
@@ -46,14 +49,13 @@ export function configureGraphics(resize:()=>void){
     }
   }
   motion.onchange=()=>{settings.motion=motion.checked;save()}
-  motion.disabled=settings.quality==='low'
-  motion.checked=settings.motion && !motion.disabled
+  syncMotion()
   return settings
 }
 
-export function resolution(width:number,height:number,quality:Graphics['quality'],intro:boolean){
+export function resolution(width:number,height:number,quality:Graphics['quality']){
   const {pixels,dpr}=presets[quality]
-  return Math.min(dpr,Math.sqrt((intro?Math.min(pixels,1280000):pixels)/(width*height)))
+  return Math.min(dpr,Math.sqrt(pixels/(width*height)))
 }
 
 const climate:Record<Track,{kind:'rain'|'snow'|'sand'|'ash',start:number,tint:number}>={

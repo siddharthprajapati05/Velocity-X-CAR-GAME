@@ -4,11 +4,11 @@ import { roadPoint } from './route.ts'
 export {random} from '../nyc/kit.ts'
 
 export const pi=Math.PI
-export const box=new T.BoxGeometry()
+const box=new T.BoxGeometry()
 export const drum=new T.CylinderGeometry(.5,.5,1,12)
 export const tip=new T.CylinderGeometry(.07,.5,1,9)
 export const ball=new T.SphereGeometry(.5,12,9)
-export const slab=new T.MeshStandardMaterial({roughness:.8})
+const slab=new T.MeshStandardMaterial({roughness:.8})
 export const steel=new T.MeshStandardMaterial({metalness:.52,roughness:.39})
 export const glow=new T.MeshBasicMaterial()
 export function pos(m:number,x:number,y=0,deck:Deck=0){

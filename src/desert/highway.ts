@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { mirrorView } from '../winter-pavement.ts'
 import type { Deck } from '../nyc/route.ts'
-import { ramps,desert,splits,split,shade,profile,tunnelStart,tunnelEnd } from './route.ts'
-import { pi,steel,glow,drum,pos,bearing,sweep, type Batch,type Signs } from './kit.ts'
+import { ramps,desert,splits,split,shade,profile } from './route.ts'
+import { pi,steel,glow,pos,bearing,sweep, type Batch,type Signs } from './kit.ts'
 
 function pavement(map:T.Texture,sand:T.Texture){
   const material=new T.MeshStandardMaterial({map,roughness:.86})

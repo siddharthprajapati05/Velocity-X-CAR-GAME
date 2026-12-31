@@ -456,13 +456,8 @@ test('real car grid, countdown, wheel animation, restart and cleanup', async()=>
     }
     checkGrid()
     key('KeyW')
-    frame(1.8)
-    const door=model.car.parent.getObjectByName('Driver door')
-    assert.ok(door.rotation.x>1)
-    assert.ok(door.children[0].children.length>1)
-    assert.equal(label('prompt'),'Alpine Circuit')
-    checkGrid()
-    key('Enter')
+    assert.equal(model.car.parent.getObjectByName('Driver door'),undefined)
+    assert.equal(model.car.parent.getObjectByName('Starting driver'),undefined)
     frame(.5)
     assert.equal(label('prompt'),'3')
     key('Escape')
@@ -643,11 +638,11 @@ test('wet pass isolates cars, restores renderer state and keeps contact shadows 
   assert.ok(renderer.shadowMap.autoUpdate)
   assert.equal(shader.uniforms.hasImage.value,1)
   assert.deepEqual(shader.uniforms.vehiclePose.value[0].toArray().slice(0,3),[1,-4,1])
-  camera.userData.driverIntro=true
+  camera.userData.lowGraphics=true
   update(renderer,scene,camera,[car])
   assert.equal(passes,1)
   assert.equal(shader.uniforms.hasImage.value,0)
-  camera.userData.driverIntro=false
+  camera.userData.lowGraphics=false
   camera.position.set(TUNNEL_X,2,TUNNEL_ENTRY_Z-60)
   car.position.copy(camera.position)
   update(renderer,scene,camera,[car])
@@ -1104,7 +1099,7 @@ test('Neon Harbor dock stacks keep their positions when switching to distant geo
   }
 })
 
-test('slow grid loading does not advance the intro and the static shadow lasts only through entry',async()=>{
+test('holding throttle during grid loading starts the countdown as soon as rivals are ready',async()=>{
   const car=new T.Group()
   car.add(new T.Mesh(new T.BoxGeometry(1.68,1,3),new T.MeshStandardMaterial()))
   let ready
@@ -1113,81 +1108,42 @@ test('slow grid loading does not advance the intro and the static shadow lasts o
     async loadCar(){await loading;return {car:new T.Group(),height:1.25}},
     release(){}
   })
-  const sun=circuit.sun
-  let updates=0
-  const probe={render(s,c){
-    if(sun.shadow.autoUpdate)updates++
-    assert.equal(c.userData.driverIntro,drive.inIntro)
-  }}
-  for(let i=0;i<110;i++)drive.frame(probe,.05,16/9)
-  assert.equal(updates,1)
+  key('KeyW')
+  frame(.25)
   assert.equal(label('prompt'),'Loading grid')
-  assert.ok(drive.inIntro)
-  assert.equal(Math.abs(car.parent.getObjectByName('Driver door').rotation.y),0)
+  assert.equal(label('speed'),'0')
   ready()
   await pending
-  drive.frame(probe,.05,16/9)
-  assert.equal(updates,1)
-  assert.equal(sun.shadow.autoUpdate,true)
-  assert.equal(fields.get('skipEntry').hidden,false)
-  frame(1.7)
-  assert.ok(Math.abs(car.parent.getObjectByName('Driver door').rotation.y)>.9)
-  key('Enter')
-  drive.frame(probe,.05,16/9)
-  assert.equal(updates,2)
-  assert.equal(drive.inIntro,false)
+  frame()
+  assert.equal(label('prompt'),'3')
+  assert.equal(circuit.sun.shadow.autoUpdate,true)
   pauseAndPress('KeyG')
   garage.remove(car)
 })
 
-test('driver entry holds the grid, supports pause and restores the car on launch, skip or exit',async()=>{
+test('every mode accepts throttle on start and retry with no driver or animated door',async()=>{
   const grid={loadCar:async()=>({car:new T.Group(),height:1.25}),release(){}}
-  const skip=fields.get('skipEntry')
   for(const [race,event] of [[false],[true],[true,{stage:0}],[false,{target:30000}],[true,{interval:15}]]){
     const car=new T.Group()
     const paint=new T.MeshStandardMaterial({color:0x8655bb})
     const shell=new T.Mesh(new T.BoxGeometry(1.68,1,3),paint)
     car.add(shell)
     await drive.start(6,{car,height:1.5},race?grid:undefined,true,event)
-    const rig=car.parent
-    const door=rig.getObjectByName('Driver door')
-    assert.equal(skip.hidden,false)
-    key('KeyW')
-    frame(1.7)
-    assert.ok(Math.abs(door.rotation.y)>.9)
-    assert.ok(rig.getObjectByName('Starting driver'))
-    assert.equal(shell.material.clipIntersection,true)
-    assert.equal(shell.material.color.getHex(),paint.color.getHex())
-    assert.equal(label('clock'),'0.000')
-    assert.equal(label('speed'),'0')
-    if(event?.interval)assert.equal(label('remaining'),'15.0 s')
-    key('Escape')
-    const eye=camera.position.clone()
-    frame(2)
-    assert.ok(camera.position.equals(eye))
-    key('Escape')
-    key('KeyW')
-    frame(2.4)
-    assert.ok(Math.abs(door.rotation.y)<1e-6)
-    frame(1)
-    assert.equal(skip.hidden,true)
-    assert.equal(rig.getObjectByName('Starting driver'),undefined)
-    assert.equal(rig.getObjectByName('Driver door'),undefined)
-    assert.equal(shell.material,paint)
-    if(race)assert.equal(label('prompt'),'3')
-    else assert.ok(+label('speed')>0)
-    pauseAndPress('KeyR')
-    frame(1)
-    if(race)key('Enter')
-    else skip.onclick()
-    assert.equal(skip.hidden,true)
-    assert.equal(shell.material,paint)
-    pauseAndPress('KeyR')
-    frame(1)
+    for(const retry of [false,true]){
+      if(retry)pauseAndPress('KeyR')
+      assert.equal(car.parent.getObjectByName('Starting driver'),undefined)
+      assert.equal(car.parent.getObjectByName('Driver door'),undefined)
+      assert.equal(shell.material,paint)
+      assert.equal(label('speed'),'0')
+      key('KeyW')
+      frame(.1)
+      if(race)assert.equal(label('prompt'),'3')
+      else assert.ok(+label('speed')>0)
+      if(event?.interval)assert.equal(label('remaining'),'15.0 s')
+    }
     pauseAndPress('KeyG')
     assert.equal(car.parent,garage)
     assert.equal(shell.material,paint)
-    assert.equal(skip.hidden,true)
     garage.remove(car)
   }
 })

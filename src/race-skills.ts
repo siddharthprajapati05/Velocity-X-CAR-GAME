@@ -5,7 +5,7 @@ import type { Race } from './race.ts'
 export const launchWindow=Math.round(.4/STEP)
 export const draftTime=Math.round(1/STEP)
 export const burstTime=Math.round(1.1/STEP)
-export const finishWindow=.25
+const finishWindow=.25
 export function newRaceSkills(){
   return {
     launch:'waiting' as 'waiting'|'early'|'armed'|'perfect',

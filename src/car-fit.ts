@@ -29,7 +29,7 @@ export function fitCar(car:T.Group, yaw:number, id?:string) {
   const meshes:T.Mesh[] = []
   car.traverse(mesh=>{
     // The imported body has fixed local transforms. Keep world matrices
-    // following the moving rig. Wheels and door pivots are added later.
+    // following the moving rig. Wheel pivots are added later.
     if(mesh!==car)mesh.matrixAutoUpdate=false
     if (!(mesh instanceof T.Mesh)) return
     mesh.castShadow = true

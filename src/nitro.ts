@@ -108,7 +108,7 @@ export function nitroEffects(scene:T.Scene,track:Track) {
     })
     clock=intensity=flashUntil=0
     flames.reset(id)
-    meter.style.color='#58d8ff'
+    meter.style.color=''
   }
   function step(run:Run,hit:ReturnType<typeof collectNitro>){
     clock+=STEP

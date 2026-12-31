@@ -31,7 +31,14 @@ test('the offline menu navigates all pages and keeps previews separate from play
   assert.ok(source.includes('aria-label="Zero Gravity home"'))
   assert.ok(source.includes('id="eventLabel">ZERO GRAVITY</b>'))
   const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
-  assert.ok(source.includes(readFileSync('src/home-driver-standing.webp','base64')), 'Standing Home driver must be embedded for offline play')
+  assert.ok(source.includes(readFileSync('ui/light-showroom-menu.png','base64')))
+  assert.ok(source.includes(readFileSync('ui/waterfront-showroom.png','base64')))
+  assert.ok(!source.includes(readFileSync('src/home-driver-standing.webp','base64')))
+  assert.doesNotMatch(html,/id="skipEntry"/)
+  const tiles=html.slice(html.indexOf('<section class="homeTiles"'),html.indexOf('<div id="studio"'))
+  assert.match(tiles,/<button id="homeKeys"[^>]*aria-controls="controls"/)
+  assert.deepEqual([...tiles.matchAll(/data-go="(\w+)"><span>([^<]+)</g)].map(m=>m.slice(1)),
+    [['garage','Garage'],['modes','Play'],['maps','Maps'],['career','Career']])
   assert.doesNotMatch(html,/Featured track/)
   assert.match(html,/id="homeModel"/)
   const shortcuts=html.slice(html.indexOf('<div class="bindings"'),html.lastIndexOf('</section>'))
@@ -57,8 +64,8 @@ test('the offline menu navigates all pages and keeps previews separate from play
     const path=map==='alpine'?'src/trial-assets/Textures/alps.jpg':'src/map-previews/'+(covers[map]??map)+'.jpg'
     assert.ok(css.includes(readFileSync(path,'base64')),map+' must be embedded in the offline menu')
   }
-  assert.deepEqual(events.map(b=>b.dataset.play),['race','trial','race','trial'])
-  const tabs=targets.slice(1,5)
+  assert.deepEqual(events.map(b=>b.dataset.play),['race','trial'])
+  const tabs=targets.slice(1,6)
   const labels=Array.from(html.matchAll(/\bdata-car\b/g),()=>node())
   assert.ok(labels.length>0)
   const body={dataset:{page:'home'},classList:{contains:()=>false}}
@@ -81,7 +88,7 @@ test('the offline menu navigates all pages and keeps previews separate from play
   esc()
   menu.ready(true)
   assert.ok(events.every(b=>!b.disabled))
-  assert.equal(fields.has('homeMaps'),false)
+  assert.equal(menu.page,'home')
   for(const [index,button] of maps.entries()){
     go('maps')
     button.onclick()
@@ -100,11 +107,12 @@ test('the offline menu navigates all pages and keeps previews separate from play
     esc()
     assert.equal(menu.page,'home')
   }
-  for(const button of events.slice(0,2)){
-    button.onclick()
+  for(const button of ['mapRace','mapTrial']){
+    go('maps')
+    fields.get(button).onclick()
     assert.equal(menu.page,'maps')
     start.onclick()
-    assert.deepEqual(launches.at(-1),[button.dataset.play==='race','alpine'])
+    assert.deepEqual(launches.at(-1),[button==='mapRace','alpine'])
     fields.get('mapBack').onclick()
     assert.equal(menu.page,'home')
   }
@@ -116,7 +124,7 @@ test('the offline menu navigates all pages and keeps previews separate from play
   assert.ok(labels.every(l=>l.textContent==='Test car'))
   const tracks=maps.slice(0,6)
   assert.deepEqual(maps.filter(item=>item.dataset.preview),maps.slice(tracks.length))
-  for(const button of events.slice(2)){
+  for(const button of events){
     const race=button.dataset.play==='race'
     button.onclick()
     assert.equal(menu.page,'maps')
@@ -203,6 +211,7 @@ test('the offline menu navigates all pages and keeps previews separate from play
   let chosen
   menu.onCar=i=>{chosen=i}
   go('career')
+  assert.equal(tabs[4].attributes['aria-current'],'page')
   const rounds=fields.get('rounds'),fleet=fields.get('fleet')
   assert.equal(collection[chosen].id,starter)
   assert.equal(rounds.children.length,6)
@@ -229,6 +238,10 @@ test('the offline menu navigates all pages and keeps previews separate from play
   fields.get('controls').close()
   esc()
   assert.equal(menu.page,'home')
+  fields.get('homeKeys').onclick()
+  assert.ok(fields.get('controls').open && menu.blocked)
+  fields.get('controls').close()
+  assert.ok(!menu.blocked && menu.page==='home')
   menu.setBusy(true)
   go('garage')
   assert.equal(menu.page,'home')

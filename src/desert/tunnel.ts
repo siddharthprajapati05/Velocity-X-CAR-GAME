@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { tunnelStart as start,tunnelEnd as end } from './route.ts'
-import { pos,bearing,pi,steel,glow,drum,sweep,type Batch,type Signs } from './kit.ts'
+import { pos,bearing,pi,steel,glow,sweep,type Batch,type Signs } from './kit.ts'
 
 export function tunnel(scene:T.Scene,b:Batch,sign:Signs,stone:T.Texture){
   const concrete=new T.MeshStandardMaterial({color:0x536779,metalness:.44,roughness:.36,side:T.DoubleSide})

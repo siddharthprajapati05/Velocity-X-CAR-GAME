@@ -7,7 +7,7 @@ import { harbor } from './harbor/route.ts'
 import type { Lap } from './trial-route.ts'
 import type { Path } from './path.ts'
 
-export type Trick='Barrel roll'|'Flat 360'
+type Trick='Barrel roll'|'Flat 360'
 export const rampLength=16, rampHeight=2.35, rampWidth=4.8
 type PropKind='crate'|'barricade'|'cone'
 export type Prop={kind:PropKind,m:number,lane:number,x:number,z:number}

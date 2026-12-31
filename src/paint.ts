@@ -17,6 +17,28 @@ const panels:Record<string,string>={
   'pagani-huayra':'PAG_HUAYRA_PAINT'
 }
 
+// Some models reuse carbon or plastic on lamps, grilles and fasteners.
+// Limit those bindings by mesh. The Chiron pairs its orange stripes with
+// matching inserts inside the cabin.
+const accents:Record<string,{materials:string[],meshes?:string[],label:string}>={
+  'lamborghini-aventador':{label:'Carbon panels',materials:['Carbon'],meshes:[
+    'hood__Trunk','lid__EngineHood_2','body__Body_2','body__Caps','doorL__Door','doorR__Door','body__MidFins','body__BackFins'
+  ]},
+  'bugatti-chiron':{label:'Stripes and trim',materials:['CSR2_CarPaint','CSR2_InteriorZone2']},
+  'mclaren-p1':{label:'Panels and trim',materials:['Carpaint_Black','Carbon_Mult50']},
+  'ferrari-laferrari':{label:'Carbon trim',materials:['carrbon']},
+  'porsche-911-gt3-rs':{label:'Hood, roof and wing',materials:['TwiXeR_992_carbon_roof.001']},
+  'nissan-gt-r-r35':{label:'Trim and spoiler',materials:['Plastic','Carbon_Fiber','Reflective_Plastic'],meshes:[
+    'Hood_Vents_Plastic_0','Spoiler_Carbon_Fiber_0','DoorStep_Reflective_Plastic_0','Side_Mirror_Reflective_Plastic_0',
+    'Front_Bumper007_Reflective_Plastic_0','Rear_bottom_Bumper_Reflective_Plastic_0'
+  ]},
+  'bmw-m3':{label:'Carbon roof',materials:['carbon_opaque']},
+  'koenigsegg-jesko':{label:'Carbon trim',materials:['Kit2carbon1geoloda0021Mtl']},
+  'ford-mustang':{label:'Rear panel',materials:['BackThingy']},
+  'audi-r8':{label:'Side blades',materials:['Meshpart35Mtl','Meshpart36Mtl']},
+  'pagani-huayra':{label:'Panels and trim',materials:['COMMON_PAGANI_CARBON','PAG_HUAYRA_PAINT_2']}
+}
+
 // Name, base, deep shade and highlight, in sRGB.
 export const palette=[
   ['Solar orange','#ff590c','#811505','#ffb234'],
@@ -45,8 +67,9 @@ const finishes={
 }
 export type Finish=keyof typeof finishes
 export type Paint={color:string,finish:Finish,shade?:number}
+export type PaintZone='body'|'accent'
 
-// Entry doors clone the body material. Keep the shading on both halves.
+// Preserve the custom gradient when Three.js copies a material.
 class BodyPaint extends T.MeshPhysicalMaterial {
   deep=new T.Color()
   highlight=new T.Color()
@@ -90,21 +113,36 @@ class BodyPaint extends T.MeshPhysicalMaterial {
   }
 }
 
+type Binding={mesh:T.Mesh,original:T.MeshStandardMaterial}
+
 export function createPainter(car:T.Group,id:string,height:number) {
-  const bindings:{mesh:T.Mesh,original:T.MeshStandardMaterial}[]=[]
+  const body:Binding[]=[],trim:Binding[]=[]
+  const accent=accents[id]
   // The Aventador shares paint with some wheel parts. Leave the whole
   // wheel rig intact, including its material references.
   function visit(node:T.Object3D) {
     if (node.name==='Wheel pivots') return
-    if (node instanceof T.Mesh && node.material instanceof T.MeshStandardMaterial
-        && node.material.name===panels[id]) {
-      bindings.push({mesh:node,original:node.material})
+    if (node instanceof T.Mesh && node.material instanceof T.MeshStandardMaterial) {
+      const original=node.material
+      if(original.name===panels[id])body.push({mesh:node,original})
+      else if(accent?.materials.includes(original.name) && (!accent.meshes || accent.meshes.includes(node.name))){
+        trim.push({mesh:node,original})
+      }
     }
     node.children.forEach(visit)
   }
   visit(car)
-  const original=bindings[0]?.original
-  if (!original) return
+  if(!body.length)return
+  const primary=bindPaint(body,height,'Body',id==='mclaren-p1'?'#af8655':undefined)
+  const secondary=trim.length?bindPaint(trim,height,accent.label,trim[0].original.map?'#232833':undefined):undefined
+  return {
+    ...primary,accent:secondary,
+    dispose(){primary.dispose();secondary?.dispose()}
+  }
+}
+
+function bindPaint(bindings:Binding[],height:number,label:string,factoryColor?:string){
+  const original=bindings[0].original
   // Bake height once in the fitted car's coordinates, before it joins a
   // moving rig. Separate meshes then share the same gradient on hills too.
   const vertex=new T.Vector3()
@@ -116,9 +154,12 @@ export function createPainter(car:T.Group,id:string,height:number) {
     }
     mesh.geometry.setAttribute('paintHeight',new T.BufferAttribute(heights,1))
   }
+  // Mixed trim can use different texture layouts. Only reuse shared maps.
   const finish=new BodyPaint({
-    name:'Body finish',side:original.side,normalMap:original.normalMap,
-    normalScale:original.normalScale,aoMap:original.aoMap,
+    name:label+' finish',side:original.side,
+    normalMap:bindings.every(b=>b.original.normalMap===original.normalMap)?original.normalMap:null,
+    normalScale:original.normalScale,
+    aoMap:bindings.every(b=>b.original.aoMap===original.aoMap)?original.aoMap:null,
     polygonOffset:original.polygonOffset,polygonOffsetFactor:original.polygonOffsetFactor,
     polygonOffsetUnits:original.polygonOffsetUnits
   })
@@ -134,7 +175,7 @@ export function createPainter(car:T.Group,id:string,height:number) {
     for (const binding of bindings) binding.mesh.material=paint?finish:binding.original
   }
   return {
-    factoryColor:id==='mclaren-p1'?'#af8655':'#'+original.color.getHexString(),
+    label,factoryColor:factoryColor??'#'+original.color.getHexString(),
     apply,
     dispose(){apply(null);finish.dispose()}
   }
@@ -143,12 +184,13 @@ export function createPainter(car:T.Group,id:string,height:number) {
 // File URLs and private windows can deny storage. Keep selections for this
 // session even if the browser disallows persistent preferences.
 const choices=new Map<string,Paint|null>()
-export function savedPaint(id:string):Paint|null {
-  if (choices.has(id)) return choices.get(id)!
+export function savedPaint(id:string,zone:PaintZone='body'):Paint|null {
+  const key=zone==='body'?id:id+'.accent'
+  if (choices.has(key)) return choices.get(key)!
   try {
-    const value=localStorage.getItem('zero-gravity.paint.'+id)
-      ?? localStorage.getItem('vx.paint.'+id)
-      ?? (id==='bmw-m3' ? localStorage.getItem('vx.paint.bmw-m4') : null)
+    const value=localStorage.getItem('zero-gravity.paint.'+key)
+      ?? localStorage.getItem('vx.paint.'+key)
+      ?? (key==='bmw-m3' ? localStorage.getItem('vx.paint.bmw-m4') : null)
     if (value!==null) {
       const data=JSON.parse(value)
       if (data===null) return null
@@ -158,12 +200,14 @@ export function savedPaint(id:string):Paint|null {
       }
     }
   } catch { /* Use the showroom default. */ }
-  return id==='lamborghini-aventador'?{color:palette[0][1],finish:'gloss'}:null
+  if(key==='toyota-supra')return {color:'#101010',finish:'gloss'}
+  return key==='lamborghini-aventador'?{color:palette[0][1],finish:'gloss'}:null
 }
 
-export function savePaint(id:string,paint:Paint|null) {
-  choices.set(id,paint)
-  try { localStorage.setItem('zero-gravity.paint.'+id,JSON.stringify(paint)) } catch { /* Session only. */ }
+export function savePaint(id:string,paint:Paint|null,zone:PaintZone='body') {
+  const key=zone==='body'?id:id+'.accent'
+  choices.set(key,paint)
+  try { localStorage.setItem('zero-gravity.paint.'+key,JSON.stringify(paint)) } catch { /* Session only. */ }
 }
 
 // Bind only painted panels, including a custom garage finish. Keep the GLB

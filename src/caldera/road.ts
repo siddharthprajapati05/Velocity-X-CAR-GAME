@@ -188,7 +188,7 @@ function asphalt(texture:T.Texture,magma:T.Texture,time:{value:number}){
     // Fade the planar pass out before a crest or jump can misalign it.
     deck.value=elevation(m)
     const slope=Math.abs(elevation(m+10)-deck.value)+Math.abs(elevation(m-10)-deck.value)
-    reflection.value=camera.userData.driverIntro || camera.userData.lowGraphics ? 0 : 1-T.MathUtils.smoothstep(slope+Math.abs(lifts[0]-deck.value),.08,.85)
+    reflection.value=camera.userData.lowGraphics ? 0 : 1-T.MathUtils.smoothstep(slope+Math.abs(lifts[0]-deck.value),.08,.85)
     if(!reflection.value)return
     mirrorView(camera,mirror)
     mirror.position.y+=2*deck.value
