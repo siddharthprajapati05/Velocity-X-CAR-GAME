@@ -31,14 +31,17 @@ test('the offline menu navigates all pages and keeps previews separate from play
   assert.ok(source.includes('aria-label="Zero Gravity home"'))
   assert.ok(source.includes('id="eventLabel">ZERO GRAVITY</b>'))
   const html=source.slice(source.lastIndexOf('<body'),source.indexOf('<template id=notices>'))
-  assert.ok(source.includes(readFileSync('ui/light-showroom-menu.png','base64')))
+  assert.ok(!source.includes(readFileSync('ui/light-showroom-menu.png','base64')))
   assert.ok(source.includes(readFileSync('ui/waterfront-showroom.png','base64')))
   assert.ok(!source.includes(readFileSync('src/home-driver-standing.webp','base64')))
   assert.doesNotMatch(html,/id="skipEntry"/)
   const tiles=html.slice(html.indexOf('<section class="homeTiles"'),html.indexOf('<div id="studio"'))
   assert.match(tiles,/<button id="homeKeys"[^>]*aria-controls="controls"/)
-  assert.deepEqual([...tiles.matchAll(/data-go="(\w+)"><span>([^<]+)</g)].map(m=>m.slice(1)),
-    [['garage','Garage'],['modes','Play'],['maps','Maps'],['career','Career']])
+  assert.deepEqual([...tiles.matchAll(/<button data-go="(\w+)"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/g)].map(m=>m.slice(1)),
+    [['modes','Play'],['garage','Garage'],['maps','Maps'],['career','Career']])
+  for(const id of ['garageDetail','mapsDetail','careerDetail','homeBalance','carIndex']){
+    assert.ok(html.includes('id="'+id+'"'))
+  }
   assert.doesNotMatch(html,/Featured track/)
   assert.match(html,/id="homeModel"/)
   const shortcuts=html.slice(html.indexOf('<div class="bindings"'),html.lastIndexOf('</section>'))

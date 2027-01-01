@@ -19,7 +19,7 @@ Both configurations cache content-hashed files under `/assets/` for a year. Leav
 
 **Home** opens on the Lamborghini Aventador. Use the arrows to change cars, select **Garage** to customise your car or choose **Play** to see all modes. **Quick Play** and **Time Trial** both open the map picker. Press **Esc** to step back. Open **Controls** below Career on Home or from the top navigation for the key guide.
 
-Drag the car on Home to rotate it and tilt the view. **Orbit** pauses or resumes the slow camera movement. The headlight button and **H** switch the lights, and the reset arrow restores the starting angle. Automatic motion starts paused if your device requests reduced motion. Hover over a menu button or focus it with **Tab** to see its details.
+Drag the car on Home to rotate it and tilt the view. **Orbit** pauses or resumes the slow camera movement. The headlight button and **H** switch the lights, and the reset arrow restores the starting angle. Automatic motion starts paused if your device requests reduced motion. The main menu shows available cars and circuits, career progress and credits. Press **Enter** to open Game modes. The progress bar there shows how many events you have cleared.
 
 Open **Maps** from Home or the top navigation to preview all ten locations. **Alpine Circuit** is selected each time the map picker opens. Switch between **Quick Play** and **Time Trial** without losing your selection. The six playable circuits show a route outline and starting point. London, Paris, Dubai and Rio de Janeiro are previews.
 

@@ -1,271 +1,47 @@
-/* The supplied 1672 × 941 artwork is shared by two independent regions.
-   Coordinates are in artwork pixels, scaled within each region so the same
-   buttons can reflow below the showroom on narrow displays. */
+/* One continuous showroom behind the live car and the menu. */
 body[data-page=home]:not(.driving){
-  display:grid;
-  grid-template-rows:100%;
-  place-items:center;
+  display:block;
   color-scheme:light;
-  --home-ink:#0b2040;
-  --home-accent:var(--accent);
-  --home-sky:var(--sky);
-  --home-shadow:0 3px 14px #113d6426;
-  background:#f2f9ff;
+  background:#edf4fa;
 }
 body[data-page=home] header{display:none}
-/* Keep the image URL out of custom properties. The inline PNG in the
-   single-file edition exceeds the browser's variable substitution limit. */
-.homeHero::before,.homeTiles button span{
-  background-image:url('../ui/light-showroom-menu.png');
-  background-repeat:no-repeat;
-}
 body:not(.driving):not([data-page=garage])::before,
-body[data-page=home]:not(.driving) main::before,
-body[data-page=home]:not(.driving) main::after{
+body[data-page=home]:not(.driving) main::before{
   background-image:url('../ui/waterfront-showroom.png');
   background-repeat:no-repeat;
 }
-@media(min-aspect-ratio:205/100),(min-aspect-ratio:64/100) and (max-aspect-ratio:100/71),(max-aspect-ratio:100/235){
-  body[data-page=home]:not(.driving)::before{
-    content:"";
-    position:fixed;
-    inset:0;
-    background-position:center;
-    background-size:cover;
-    filter:blur(32px);
-    opacity:.36;
-  }
-}
 body[data-page=home]:not(.driving) main{
-  width:min(100%,205dvh);
-  height:min(100%,71vw);
-  display:grid;
-  grid-template-columns:725fr 947fr;
-  grid-template-rows:100%;
-  gap:0;
+  --gutter:clamp(28px,4.5vw,96px);
+  --car-width:61%;
+  --lift:0 2px 3px #10253c12,0 8px 24px -8px #132e5040;
+  display:block;
+  height:100%;
+  min-height:330px;
   padding:0;
-  background:transparent;
-  user-select:none;
   overflow:hidden;
+  user-select:none;
+  background:transparent;
 }
-.homeHero,.homeTiles{
-  container-type:size;
-  position:relative;
-  isolation:isolate;
-  min-width:0;
-  min-height:0;
-}
-.homeHero{
-  --x:calc(100cqw / 725);
-  --y:calc(100cqh / 941);
-  z-index:2;
-  pointer-events:none;
-}
-.homeTools,.homeCar{pointer-events:auto}
-.homeTools{
-  position:absolute;
-  left:16%;
-  top:22%;
-  display:flex;
-  align-items:center;
-  gap:4px;
-  padding:4px;
-  border-radius:99px;
-  background:#fffffff2;
-  backdrop-filter:blur(14px);
-  box-shadow:var(--home-shadow),inset 0 0 0 1px white;
-}
-.homeTools button{
-  height:clamp(30px,4cqh,42px);
-  min-width:clamp(30px,4cqh,42px);
-  border-radius:99px;
-  color:var(--home-ink);
-  font-size:clamp(11px,1.5cqh,15px);
-}
-#homeOrbit{padding:0 13px;gap:6px}
-.homeShortcuts{display:none}
-body[data-page=home] .homeShortcuts{
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:space-between;
-  gap:8px;
-  margin:-6px 0 16px;
-  font-size:12px;
-  font-weight:650;
-}
-.homeShortcuts span{display:flex;align-items:center;gap:5px}
-.homeShortcuts kbd{background:white;color:var(--accent);border-color:var(--line)}
-.homeTools button:hover{background:#eef7ff}
-.homeTools button[aria-pressed=true]{
-  background:var(--home-sky);
-  color:var(--home-accent);
-  box-shadow:inset 0 0 0 1px #86caff86;
-}
-.homeTools button[aria-pressed=true]:hover{background:#b9e4ff}
-.homeTools button:focus-visible{outline-color:var(--home-accent)}
-body[data-page=home] #menuStatus:not(:empty){
-  color:var(--home-ink);
-  background:#fffffff2;
-  box-shadow:var(--home-shadow);
-}
-.homeTools svg{width:1.4em;height:1.4em}
-
-.homeHero::before,.homeTiles button span{
-  background-size:calc(1672 * var(--x)) calc(941 * var(--y));
-  background-position:calc(-1 * var(--left,0) * var(--x)) calc(-1 * var(--top,0) * var(--y));
-}
-/* One continuous showroom under both the car and the transparent menu. */
-body[data-page=home]:not(.driving) main::before{
+body[data-page=home]:not(.driving) main::before,
+body[data-page=home]:not(.driving) main::after{
   content:"";
   position:absolute;
   inset:0;
   z-index:-1;
   pointer-events:none;
   background-size:100% 100%;
-  background-color:#edfbff16;
-  background-blend-mode:screen;
 }
-/* Keep only the original logo above the 3D car. */
-.homeHero::before{
-  mask:linear-gradient(transparent 4%,black 8% 19%,transparent 26%),
-       linear-gradient(90deg,transparent 9%,black 15% 90%,transparent 98%);
-  mask-composite:intersect;
-  content:"";
+body[data-page=home]:not(.driving) main::after{
+  background:linear-gradient(#f4f9ffe0,transparent 24%,transparent 70%,#fbfaf8e6 99%),
+    linear-gradient(90deg,transparent 40%,#e1eff758);
+}
+.homeHero{
   position:absolute;
   inset:0;
+  z-index:2;
   pointer-events:none;
 }
-/* Tint the dark ZG initials in the artwork, stopping before the angled slash. */
-.homeHero::after{
-  content:"";
-  position:absolute;
-  left:calc(108 * var(--x));
-  top:calc(77 * var(--y));
-  width:calc(241 * var(--x));
-  height:calc(98 * var(--y));
-  clip-path:polygon(0 0,100% 0,83% 100%,0 100%);
-  background:var(--brand);
-  mix-blend-mode:lighten;
-}
-.homeTiles{
-  /* Coordinates include the gutters between the four artwork crops. */
-  --x:calc(100cqw / 966);
-  --y:calc(100cqh / 835);
-  background:transparent;
-  place-self:center;
-  left:5.5%;
-  top:-5.5%;
-  width:68.4%;
-  height:59.4%;
-  display:grid;
-  grid-template-columns:366fr 16fr 294fr 16fr 274fr;
-  grid-template-rows:421fr 16fr 398fr;
-}
-.homeTiles [data-go]{
-  min-width:0;
-  min-height:0;
-  position:relative;
-  color:transparent;
-  border-radius:calc(23 * var(--x));
-}
-/* Lift the artwork while keeping the entire button clickable at its resting position. */
-.homeTiles button span{
-  position:absolute;
-  inset:0;
-  border-radius:inherit;
-  box-shadow:0 2px 4px #34547326,0 10px 24px -8px #173c6359;
-  overflow:hidden;
-  transition:filter .16s,box-shadow .16s,transform .24s cubic-bezier(.22,.8,.3,1);
-}
-.homeTiles [data-go=garage]{
-  grid-area:1/1/4/2;
-  /* Cover the nose of the adjacent car along the artwork's left edge. */
-  --cover-edge:linear-gradient(transparent,#e1d4c5 13%,#d9cebf 90%,transparent) left 83.55% / 11% 21% no-repeat;
-  --left:725;
-  --top:74;
-  --y:calc(100cqh / 820);
-}
-.homeTiles [data-go=garage] span{
-  isolation:isolate;
-  filter:brightness(1.055);
-}
-/* Echo Play's brighter horizon and shaded floor in warm beige. */
-.homeTiles [data-go=garage] span::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(#ffd596,#ffe5bc 19%,#fff3da 40%,#fff8ec 56%,#f6e4cd 75%,#ebd4bc);
-  mix-blend-mode:multiply;
-}
-.homeTiles [data-go=garage] span::after{background:var(--cover-edge)}
-.homeTiles [data-go=modes]{
-  grid-area:1/3/2/6;
-  --left:1091;
-  --top:74;
-  --x:calc(100cqw / 966 * 584 / 569);
-}
-.homeTiles [data-go=maps]{grid-area:3/3;--left:1091;--top:495}
-.homeTiles [data-go=career]{grid-area:3/5;--left:1385;--top:495}
-/* Anchor the shortcut to Career without changing the four artwork crops. */
-#homeKeys{
-  position:absolute;
-  grid-column:5/6;
-  right:0;
-  top:calc(100% + max(7px,1.92cqh));
-  width:100%;
-  min-width:112px;
-  height:clamp(34px,8.8cqh,48px);
-  padding:0 8px;
-  gap:6px;
-  border:2px solid white;
-  border-radius:clamp(9px,2cqw,14px);
-  color:var(--ink);
-  background:var(--ice);
-  box-shadow:var(--shadow);
-  font-size:clamp(12px,2.6cqw,18px);
-  font-weight:870;
-  font-style:italic;
-  text-transform:uppercase;
-  letter-spacing:-.025em;
-}
-#homeKeys svg{width:1.35em;height:1.35em}
-#homeKeys:is(:hover,:focus-visible){background:var(--sky);color:var(--accent)}
-.homeTiles button span::after{
-  content:attr(data-detail);
-  position:absolute;
-  inset:0;
-  display:flex;
-  align-items:flex-end;
-  justify-content:center;
-  padding-bottom:calc(22 * var(--y));
-  font-weight:750;
-  font-size:clamp(11px,2.2cqw,18px);
-  color:transparent;
-  border-radius:inherit;
-  box-shadow:inset 0 0 0 max(1px,calc(5 * var(--x))) #fff;
-  transition:color .18s;
-}
-.homeTiles button:focus-visible{outline:3px solid var(--home-accent);outline-offset:3px}
-.homeTiles button:is(:hover,:focus-visible) span::after{
-  color:var(--home-ink);
-  background:radial-gradient(circle at var(--glint,50% 20%),#fff4 0%,#fff2 16%,transparent 50%),
-    linear-gradient(transparent calc(100% - 98 * var(--y)),#f0fafff7 calc(100% - 47 * var(--y)),white),
-    var(--cover-edge,none);
-  background-blend-mode:soft-light;
-}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){
-  #homeKeys{transition:transform .2s ease-out,box-shadow .2s}
-  #homeKeys:hover{transform:translateY(-3px);box-shadow:0 8px 16px #173c6340}
-  .homeTiles button:hover{z-index:1}
-  .homeTiles button:hover span{
-    transform:translateY(max(-14px,-1.55cqh)) perspective(1100px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));
-    box-shadow:0 16px 28px -6px #173c6370;
-  }
-  .homeTiles button:active span{transform:scale(.98)}
-  .homeCar button:not([data-go])::after{transition:transform .18s,box-shadow .18s}
-  .homeCar button:not([data-go]):hover::after{transform:scale(1.1)}
-}
-.homeTiles button:active{filter:brightness(.96)}
+.homeHero button{pointer-events:auto}
 .homeHero h2{
   position:absolute;
   width:1px;
@@ -274,95 +50,264 @@ body[data-page=home]:not(.driving) main::before{
   clip-path:inset(50%);
   margin:0;
 }
-.homeCar{
+.homeBrand,.homeTools{
   position:absolute;
-  inset:calc(827 * var(--y)) auto 0 7%;
-  width:108%;
-  display:grid;
-  grid-template-columns:14% 72% 14%;
-  z-index:2;
+  top:9%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
 }
-.homeCar button{
-  min-width:0;
-  position:relative;
-  color:var(--home-ink);
+.homeBrand{
+  left:var(--gutter);
+  gap:.52em;
+  font-size:clamp(19px,min(2.25vw,3.6vh),42px);
+  font-weight:910;
+  font-style:italic;
+  letter-spacing:-.05em;
+  line-height:.87;
+  text-transform:uppercase;
 }
-.homeCar button::after{
-  content:"";
-  position:absolute;
-  width:calc(50 * var(--x));
-  height:calc(50 * var(--y));
-  top:calc(21 * var(--y));
-  border-radius:50%;
+.homeBrand img{width:4em}
+.homeBrand span{border-left:.09em solid;transform:skew(-13deg);padding-left:.48em;font-style:normal}
+.homeTools,.homeCar>button:not([data-go]),#homeKeys{
+  background:#fffffff0;
+  color:var(--ink);
+  border:1px solid white;
+  border-radius:30px;
+  box-shadow:var(--lift);
 }
-.homeCar [data-go]::after{width:95%;border-radius:6px}
-.homeCar button:focus-visible{outline:none}
-.homeCar button:focus-visible::after{outline:3px solid var(--home-accent);outline-offset:2px}
-@media(hover:hover){
-  .homeCar button:hover::after{box-shadow:0 0 0 3px #fff,0 3px 14px #143d6740}
+.homeTools{right:var(--gutter);padding:4px;gap:3px;pointer-events:auto}
+.homeTools button{
+  width:clamp(34px,4.6vh,46px);
+  aspect-ratio:1;
+  border-radius:inherit;
 }
-.homeCar button:active::after{background:#fff4}
-
+.homeTools svg{width:19px;height:19px}
+#homeOrbit{width:auto;aspect-ratio:auto;align-self:stretch;padding:0 15px;gap:6px}
+.homeTools button:hover,#homeKeys:hover,.homeCar>button:not([data-go]):hover{background:#eef8ff;color:var(--accent)}
+.homeTools button[aria-pressed=true]{background:var(--sky);color:var(--accent)}
+.homeTools button[aria-pressed=true]:hover{background:#bde5ff}
 body[data-page=home]:not(.driving) #studio{
   grid-area:auto;
-  inset:29% 47% 9% 0;
+  inset:22% auto 11% 0;
+  width:var(--car-width);
+  mask-image:linear-gradient(90deg,transparent,black 2.6% 97.4%,transparent);
   z-index:1;
   touch-action:none;
 }
-.homeCar span{
-  white-space:nowrap;
-  text-transform:uppercase;
-  pointer-events:none;
-  font-weight:900;
-  font-size:min(6.6cqw,5.1cqh);
-  letter-spacing:-.035em;
-  word-spacing:.2em;
-  transform:translateY(calc(-11 * var(--y))) skewX(-19deg) scaleX(var(--fit,1));
-}
-.homeCar button:not([data-go])::after{
-  background:#fffffff5;
-  box-shadow:var(--home-shadow),inset 0 0 0 1px #bfd8eb;
-}
-.homeCar button:not([data-go]):is(:hover,:active)::after{background:var(--home-sky)}
-.homeCar button:not([data-go])::before{
-  content:"";
+.homeCar{
   position:absolute;
-  z-index:1;
-  top:calc(46 * var(--y));
-  width:calc(13 * var(--x));
-  aspect-ratio:1;
-  border:solid var(--home-accent);
-  border-width:max(2px,calc(4 * var(--x))) max(2px,calc(4 * var(--x))) 0 0;
-  transform:translate(-12%,-50%) rotate(45deg);
+  left:0;
+  width:var(--car-width);
+  bottom:7%;
+  display:grid;
+  grid-template-columns:auto minmax(0,48%) auto;
+  align-items:center;
+  justify-content:center;
 }
-#homePrev::before{
-  transform:translate(12%,-50%) rotate(-135deg);
+.homeCar button:not([data-go]){
+  width:clamp(38px,min(4vw,6vh),58px);
+  aspect-ratio:1;
+}
+.homeCar svg{width:52%;height:52%;stroke-width:2.2}
+.homeCar [data-go]{flex-direction:column;gap:5px;text-transform:uppercase}
+.homeCar [data-go]:hover{color:var(--accent)}
+.homeCar small{
+  display:flex;
+  align-items:center;
+  gap:.72em;
+  font-size:clamp(11px,min(1.05vw,1.7vh),17px);
+  font-weight:810;
+  letter-spacing:.2em;
+}
+.homeCar small::before,.homeCar small::after{
+  content:"";
+  width:1.6em;
+  height:2px;
+  background:var(--brand);
+}
+.homeCar strong{
+  font-size:clamp(24px,min(3.4vw,5.7vh),72px);
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:-.045em;
+  line-height:1;
+  white-space:nowrap;
+}
+#carIndex{
+  position:absolute;
+  top:calc(100% + 1.65vh);
+  width:min(36%,300px);
+  justify-self:center;
+  height:4px;
+  --step:calc(100% / var(--total));
+  background:repeating-linear-gradient(90deg,#233c543d 0 calc(var(--step) - 3px),transparent calc(var(--step) - 3px) var(--step));
+  transform:skew(-22deg);
+}
+#carIndex::before{
+  content:"";
+  display:block;
+  width:calc(var(--step) - 3px);
+  height:100%;
+  background:var(--ink);
+  transform:translateX(calc(var(--current) * (100% + 3px)));
 }
 
-@media(max-aspect-ratio:5/4){
-  body[data-page=home]:not(.driving) main{
-    width:min(100%,64dvh);
-    height:min(100%,235vw);
-    grid-template-columns:100%;
-    grid-template-rows:56% 44%;
+.homeTiles{
+  position:absolute;
+  width:min(32%,56vh,620px);
+  right:var(--gutter);
+  top:51%;
+  transform:translateY(-50%);
+  display:grid;
+  gap:clamp(10px,1.65vh,20px);
+  container-type:inline-size;
+  z-index:2;
+}
+.homeTiles [data-go]{
+  position:relative;
+  isolation:isolate;
+  justify-content:flex-start;
+  overflow:hidden;
+  height:clamp(60px,10.4vh,126px);
+  gap:4.3cqw;
+  padding:0 6cqw;
+  border-radius:clamp(12px,3.7cqw,20px);
+  border:1px solid #fffe;
+  background:linear-gradient(115deg,#fff 4%,#f7fbffef 94%);
+  backdrop-filter:blur(16px);
+  box-shadow:var(--lift),inset 0 1px 1px #fffa;
+}
+.homeTiles [data-go] span{
+  font-size:7cqw;
+  line-height:1;
+  font-weight:860;
+  font-style:italic;
+  letter-spacing:-.035em;
+  text-transform:uppercase;
+}
+.homeTiles [data-go] small{
+  margin-left:auto;
+  font-size:clamp(11px,3.25cqw,18px);
+  font-weight:600;
+  color:#374c60;
+  white-space:nowrap;
+}
+.homeTiles [data-go] svg{width:8.1cqw;height:8.1cqw;flex:none}
+.homeTiles [data-go]:not([data-go=modes])::after{
+  content:"";
+  width:1.6cqw;
+  height:1.6cqw;
+  border:solid;
+  border-width:2px 2px 0 0;
+  transform:rotate(45deg);
+}
+.homeTiles [data-go=garage]{background:linear-gradient(105deg,#f0d2a5,#ffefd8 85%)}
+.homeTiles [data-go=modes]{
+  height:clamp(84px,15vh,186px);
+  background:linear-gradient(110deg,#b6e4ff,#86d0ff 85%);
+}
+.homeTiles [data-go=modes]::before{
+  content:"";
+  position:absolute;
+  inset:-40% 0 -40% 22%;
+  z-index:-1;
+  transform:skew(-19deg) rotate(-12deg) scale(1.22);
+  background:conic-gradient(#fff7 25%,transparent 0 50%,#fff7 0 75%,transparent 0) 0 0/15cqw 15cqw;
+  mask-image:linear-gradient(90deg,transparent,#000 89%);
+}
+.homeTiles [data-go=modes] span{font-size:14.2cqw;font-weight:940;letter-spacing:-.06em}
+.homeTiles [data-go=modes] svg{
+  margin-left:auto;
+  width:13cqw;
+  height:13cqw;
+  padding:3.1cqw;
+  color:white;
+  background:var(--ink);
+  border-radius:50%;
+}
+.homeTiles kbd{background:#ffffffa1;border:1px solid white;font-size:clamp(10px,2.8cqw,15px)}
+.homeFoot,.homeFoot span{display:flex;align-items:center;gap:9px}
+.homeFoot{justify-content:space-between;margin-top:.6vh}
+.homeFoot span{
+  padding:6px 11px;
+  border-radius:20px;
+  background:#fffc;
+  font-size:clamp(13px,3.6cqw,19px);
+  font-variant-numeric:tabular-nums;
+}
+.homeFoot i{font-size:.82em;font-weight:850;background:var(--sand);padding:2px 5px;border-radius:4px}
+#homeKeys{padding:0 17px;min-height:clamp(38px,5.1vh,54px);font-size:clamp(13px,3.45cqw,18px)}
+#homeKeys svg{width:1.5em;height:1.5em}
+.homeShortcuts{display:none}
+body[data-page=home] .homeShortcuts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:-6px 0 16px;font-size:12px;font-weight:650}
+.homeShortcuts span{display:flex;align-items:center;gap:5px}
+.homeShortcuts kbd{background:white;color:var(--accent);border-color:var(--line)}
+
+@media(prefers-reduced-motion:no-preference){
+  #carIndex::before{transition:transform .28s ease-out}
+  .homeTiles button,.homeHero button{transition:transform .2s ease,box-shadow .22s,color .18s,background-color .18s}
+  .homeTiles [data-go] svg,.homeTiles [data-go]::after{transition:translate .2s}
+  .homeTiles [data-go=modes]::before{transition:background-position .4s}
+  .homeTiles [data-go]:is(:hover,:focus-visible){
+    transform:translateY(-4px);
+    box-shadow:0 12px 28px -8px #0c2d5361,inset 0 0 0 1px white;
   }
-  body[data-page=home]:not(.driving) #studio{inset:15% 0 50%}
-  body[data-page=home]:not(.driving) main::before{
-    bottom:44%;
-    background-size:230.62% 100%;
-  }
-  /* Continue the marble floor beneath the stacked buttons. */
-  body[data-page=home]:not(.driving) main::after{
-    content:"";
-    position:absolute;
-    inset:56% 0 0;
-    z-index:-1;
-    background-size:230.62% 260%;
-    background-position:left bottom;
-    transform:scaleY(-1);
-  }
-  .homeTiles{width:75.6%;height:75.6%;left:2%;top:-2%}
-  #homeKeys{top:calc(100% + 2.5cqh);height:min(13cqh,40px)}
-  .homeCar{width:98%;left:1%}
-  .homeTools{left:50%;transform:translateX(-50%);top:21%}
+  .homeTiles [data-go]:is(:hover,:focus-visible)::after,
+  .homeTiles [data-go=modes]:is(:hover,:focus-visible) svg{translate:4px}
+  .homeTiles [data-go=modes]:is(:hover,:focus-visible)::before{background-position:15cqw 0}
+  #homeKeys:hover,.homeCar>button:not([data-go]):hover{transform:translateY(-2px)}
+  .homeTiles button:enabled:active,.homeHero button:enabled:active{transform:scale(.975);transition-duration:70ms}
+  .homeTiles [data-go]{animation:homeIn .32s cubic-bezier(.2,.75,.25,1) backwards}
+  .homeTiles [data-go=garage]{animation-delay:35ms}
+  .homeTiles [data-go=maps]{animation-delay:70ms}
+  .homeTiles [data-go=career]{animation-delay:105ms}
+  @keyframes homeIn{from{opacity:0;transform:translateX(16px)}}
+}
+@media(min-aspect-ratio:2/1){
+  body[data-page=home]:not(.driving) main::before{background-size:cover;background-position:center 53%}
+  .homeTiles{right:4%;width:min(32%,76vh)}
+}
+@media(max-height:560px) and (orientation:landscape){
+  body[data-page=home]:not(.driving) main{--gutter:3vw}
+  body[data-page=home]:not(.driving) #studio{inset:19% auto 14% 0}
+  .homeBrand,.homeTools{top:10%}
+  .homeBrand{font-size:4vh}
+  .homeTiles{width:34%;top:58%;gap:1.7vh}
+  .homeTiles [data-go]{height:12.5vh}
+  .homeTiles [data-go=modes]{height:18vh}
+  .homeFoot{margin:0}
+  #homeKeys{min-height:33px;padding-inline:11px}
+  .homeCar{bottom:5%}
+  .homeCar strong{font-size:5.7vh}
+  .homeCar small{font-size:10px}
+  .homeTools{padding:2px}
+  .homeTools button{width:30px}
+  .homeTiles kbd{display:none}
+  .homeCar{grid-template-columns:auto minmax(0,58%) auto}
+}
+@media(pointer:coarse){.homeTiles kbd{display:none}}
+@media(max-aspect-ratio:6/5) and (min-height:561px), (max-width:560px) and (orientation:portrait){
+  body[data-page=home]:not(.driving) main{--gutter:5vw;--car-width:100%;min-height:565px;background:#f1f6fa}
+  body[data-page=home]:not(.driving) main::before{height:48%;background-size:cover;background-position:32% center;mask-image:linear-gradient(black 70%,transparent)}
+  body[data-page=home]:not(.driving) main::after{background:linear-gradient(#ffffffb8,transparent 13%,transparent 60%,#f9f2e8)}
+  .homeBrand,.homeTools{top:5.5%}
+  .homeBrand{font-size:clamp(13px,3.6vw,26px)}
+  .homeTools{gap:0;padding:2px}
+  .homeTools button{width:clamp(32px,7.5vw,42px)}
+  #homeOrbit{padding:0 9px;font-size:12px}
+  body[data-page=home]:not(.driving) #studio{inset:11% 0 56%}
+  .homeCar{grid-template-columns:auto minmax(0,61%) auto;bottom:auto;top:45%;transform:translateY(-50%)}
+  .homeCar strong{font-size:min(8vw,4vh)}
+  .homeCar small{font-size:clamp(10px,2.7vw,14px)}
+  #carIndex{top:calc(100% + 1vh);height:3px}
+  .homeTiles{width:min(90%,66vh);top:52%;right:50%;transform:translateX(50%);gap:1.15vh}
+  .homeTiles [data-go]{height:max(47px,8.4vh);border-radius:12px}
+  .homeTiles [data-go=modes]{height:max(59px,11vh)}
+  .homeTiles [data-go] span{font-size:min(7cqw,3.4vh)}
+  .homeTiles [data-go=modes] span{font-size:min(13cqw,6vh)}
+  .homeTiles [data-go] small{font-size:clamp(11px,3.5cqw,17px)}
+  .homeFoot{margin:0}
+  .homeFoot span{background:transparent}
+  #homeKeys{min-height:clamp(36px,5.2vh,50px)}
 }

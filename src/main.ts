@@ -2,7 +2,7 @@ import { configureGraphics, resolution } from './graphics.ts'
 import { names, type Track } from './tracks'
 import { vehicleLights } from './vehicle-lights'
 import { homeView, previewPitch, previewYaw, showCabin, studioLighting, contactShadow } from './showroom'
-import { progress, stages, type Challenge } from './progress'
+import { progress, stages, numberText, type Challenge } from './progress'
 import { createMenu } from './menu'
 import type { createTestDrive, ReturnPage } from './test-drive'
 import * as T from 'three'
@@ -140,12 +140,7 @@ function garage() {
   colorPicker.onchange=()=>colorPicker.blur()
   restore.onclick=()=>setPaint(null)
   const title=document.querySelector('h1')!
-  const homeLabel=document.querySelector<HTMLElement>('.homeCar [data-car]')!
   function fitTitle() {
-    if(menu.page==='home' && homeLabel.offsetWidth){
-      const space=homeLabel.parentElement!.clientWidth*.9
-      homeLabel.style.setProperty('--fit',String(Math.min(1,space/homeLabel.offsetWidth)))
-    }
     const width=el('info').clientWidth
     if (width && title.offsetWidth) title.style.transform='scaleX('+Math.min(1,width*1.05/title.offsetWidth)+')'
   }
@@ -153,26 +148,20 @@ function garage() {
 
   const graphics=configureGraphics(resize)
   let driving = false
+  const motion=window.matchMedia('(prefers-reduced-motion: no-preference)')
   const home=homeView(canvas,scene,camera,()=>!driving && menu.page==='home' && !!active)
-  const tiles=document.querySelectorAll<HTMLButtonElement>('.homeTiles button[data-go]')
-  function refreshTiles(){
-    const details:Record<string,string>={
-      garage:cars.length+' cars',modes:'Choose mode',maps:Object.keys(names).length+' circuits',
-      career:progress.cleared+' / '+stages.length+' complete'
-    }
-    for(const tile of tiles)tile.querySelector('span')!.dataset.detail=details[tile.dataset.go!]
+  el('garageDetail').textContent=cars.length+' cars'
+  el('mapsDetail').textContent=Object.keys(names).length+' circuits'
+  function refreshCareer(){
+    el('careerDetail').textContent=progress.cleared+' / '+stages.length+' events'
+    el('homeBalance').textContent=numberText(progress.credits)
+    const next=stages[progress.cleared]
+    el('careerPreview').dataset.map=next && !next.city?'alpine':'new-york'
+    el('nextStage').textContent=next?'Next event · '+next.name:'Season complete'
+    el('seasonProgress').textContent=progress.cleared+' of '+stages.length+' events cleared'
+    el('seasonMeter').style.setProperty('--progress',100*progress.cleared/stages.length+'%')
   }
-  refreshTiles()
-  for(const tile of tiles){
-    tile.onpointermove=event=>{
-      if(event.pointerType!=='mouse')return
-      const rect=tile.getBoundingClientRect()
-      const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height
-      tile.style.setProperty('--tilt-x',(0.5-y)*6+'deg')
-      tile.style.setProperty('--tilt-y',(x-0.5)*6+'deg')
-      tile.style.setProperty('--glint',x*100+'% '+y*100+'%')
-    }
-  }
+  refreshCareer()
   const drives=new Map<Track,ReturnType<typeof createTestDrive>>()
   let track:Track='alpine'
   let test:ReturnType<typeof createTestDrive> | undefined
@@ -253,7 +242,8 @@ function garage() {
     const { clientWidth:w, clientHeight:h } = canvas
     if(!w||!h)return
     const scale=resolution(w,h,graphics.quality)
-    renderer.setPixelRatio(Math.min(devicePixelRatio,driving?scale:2))
+    // Supersample small previews within the selected graphics budget.
+    renderer.setPixelRatio(driving?Math.min(devicePixelRatio,scale):Math.min(2,Math.max(devicePixelRatio,scale)))
     renderer.setSize(w,h,false)
     if (driving) return test?.invalidate()
     key.shadow.needsUpdate=true
@@ -262,8 +252,8 @@ function garage() {
   }
   controls.addEventListener('change',()=>{dirty=true})
   menu.onChange=()=>{
-    if(menu.page==='home')refreshTiles()
-    else home.hide()
+    if(menu.page==='home' || menu.page==='modes')refreshCareer()
+    if(menu.page!=='home')home.hide()
     if(!menu.inStudio)return
     resize()
     const selected=nav.children[current] as HTMLElement
@@ -298,6 +288,9 @@ function garage() {
         active = model
         menu.ready(true)
         scene.add(model.car)
+        if(menu.inStudio && motion.matches){
+          canvas.animate([{opacity:0},{opacity:1}],{duration:180,easing:'ease-out'})
+        }
         restoreCabin=showCabin(model.car,id)
         home.setCar(model.car,model.height,id)
         key.shadow.needsUpdate=true
@@ -339,6 +332,9 @@ function garage() {
     menu.setCar(name)
     title.textContent=model.join(' ')
     el('meta').textContent=maker
+    el('homeMake').textContent=maker
+    el('homeName').textContent=title.textContent
+    el('carIndex').style.setProperty('--current',String(current))
     el('edition').hidden=!role
     el('edition').textContent=role
     el('specSpeed').textContent=String(Math.round(specs.topSpeed))
@@ -360,6 +356,7 @@ function garage() {
     void showSelected()
   }
 
+  el('carIndex').style.setProperty('--total',String(cars.length))
   cars.forEach(({name,thumbnail},i)=>{
     const button = document.createElement('button')
     const picture = document.createElement('span')

@@ -17,14 +17,14 @@ body:not(.driving):not([data-page=home],[data-page=garage])::before{
   z-index:-1;
   background-position:center;
   background-size:cover;
-  opacity:.21;
-  filter:blur(4px);
+  opacity:.10;
+  filter:blur(8px);
   pointer-events:none;
 }
 [tabindex="-1"]:focus{outline:none}
 header{
   gap:clamp(16px,2.5vw,42px);
-  background:linear-gradient(105deg,#f3fbfff2,#b9e3ffcf 35%,#d5efffd9 68%,#f3fbfff2);
+  background:linear-gradient(105deg,#f7fcfff5,#c6e8ffdc 40%,#d8efffdf 65%,#f7fcffed);
   -webkit-backdrop-filter:blur(16px) saturate(125%);
   backdrop-filter:blur(16px) saturate(125%);
   border-bottom-color:#87bee088;
@@ -34,7 +34,7 @@ header{
 header .brand,header .tabs button,header #keys{height:100%}
 .brand img{height:30px}
 .tabs{display:flex;align-self:stretch;gap:clamp(14px,2vw,36px)}
-header .tabs button{position:relative;font-weight:670;color:var(--muted)}
+header .tabs button{position:relative;font-weight:650;color:#2e4559}
 .tabs button[aria-current],header .tabs button:hover{color:var(--accent)}
 .tabs button:after{
   content:"";
@@ -67,12 +67,12 @@ header .tabs button{position:relative;font-weight:670;color:var(--muted)}
 .eyebrow i{height:1em;width:2.1em;transform:skew(-21deg);background:repeating-linear-gradient(90deg,var(--accent) 0 24%,transparent 24% 36%)}
 .pageTitle h2{
   font-style:italic;
-  font-size:clamp(40px,4.45vw,74px);
+  font-size:clamp(40px,4vw,68px);
   line-height:1;
   letter-spacing:-.03em;
   word-spacing:.04em;
   text-transform:uppercase;
-  font-weight:930;
+  font-weight:870;
   margin:0;
 }
 .pageTitle em{font-style:inherit}
@@ -96,27 +96,20 @@ header .tabs button{position:relative;font-weight:670;color:var(--muted)}
   align-content:center;
   text-align:left;
   padding:clamp(15px,2.3vh,32px) clamp(14px,1.6vw,30px);
-  border:3px solid white;
+  border:1px solid white;
   border-radius:15px;
   background:var(--paper);
   box-shadow:var(--shadow);
   min-height:clamp(138px,18.5vh,208px);
   gap:6px;
 }
-.modeGrid button::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  background:var(--scene) center/cover;
-  mask-image:linear-gradient(103deg,transparent 33%,#0002 57%,#000c 92%);
-}
-.modeGrid #race,.modeGrid [data-go=elimination]{background:var(--ice)}
-.modeGrid #drive,.modeGrid [data-go=drift]{background:var(--linen)}
+.modeGrid #race{background:linear-gradient(120deg,#b3e3ff,#d8f1ff)}
+.modeGrid #drive{background:var(--linen)}
+.modeGrid button:enabled:is(:hover,:focus-visible){border-color:var(--accent)}
 .modeGrid strong,.settings h3,.summary strong{
   text-transform:uppercase;
   font-style:italic;
-  font-weight:900;
+  font-weight:850;
   letter-spacing:-.024em;
 }
 .modeGrid strong{font-size:clamp(21px,1.85vw,34px);line-height:1.06}
@@ -128,11 +121,12 @@ header .tabs button{position:relative;font-weight:670;color:var(--muted)}
   width:26px;
   height:26px;
   padding:4px;
-  background:white;
+  background:#f3f8fc;
   border-radius:50%;
 }
+.modeGrid button:enabled:is(:hover,:focus-visible) svg:last-child{background:var(--ink);color:white}
 .modeGrid span,.settings p,.summary p{font-weight:520;color:var(--muted);line-height:1.4;font-size:clamp(13px,1vw,17px)}
-.modeGrid span{max-width:72%;color:#203247;font-weight:600;text-wrap:pretty}
+.modeGrid span{max-width:100%;color:var(--muted);font-weight:540;text-wrap:pretty}
 .modeGrid small,.modeGrid kbd,.previewBadge{
   position:absolute;
   right:45px;
@@ -149,7 +143,7 @@ header .tabs button{position:relative;font-weight:670;color:var(--muted)}
 .previewBadge{position:static;background:var(--cream);text-transform:uppercase;letter-spacing:.1em;padding:8px 12px}
 .previewLayout{grid-template-columns:1.35fr 1fr}
 .settings,.summary,.careerPoster,#eventArt,#mapPoster{
-  border:3px solid white;
+  border:1px solid white;
   border-radius:16px;
   box-shadow:var(--shadow);
 }
@@ -195,14 +189,21 @@ dialog dl{display:grid;grid-template-columns:1fr minmax(0,max-content);column-ga
 dialog dt,dialog dd{margin:0;border-top:1px solid var(--line);padding:clamp(5px,calc(2.5vh - 13px),9px) 0;font-size:14px;font-weight:540}
 dialog dd{text-align:right;font-weight:760}
 @media(prefers-reduced-motion:no-preference){
-  .modeGrid button,.careerPoster,.changeCar,.primary,.summary button{
+  .modeGrid button,.changeCar,.primary,.summary button{
     transition:transform .22s ease-out,box-shadow .22s,background-color .18s;
   }
-  :is(.modeGrid button,.careerPoster,.changeCar,.primary,.summary button):enabled:hover{
-    transform:translateY(-5px);
+  :is(.modeGrid button,.changeCar,.primary,.summary button):enabled:hover{
+    transform:translateY(-3px);
     box-shadow:0 12px 24px -8px #102d4d60;
   }
- .menuPage,body[data-page=garage] #info{animation:pageIn .24s ease-out}
+ .menuPage,body[data-page=garage] #info,dialog[open],#fleet:not([hidden]){animation:pageIn .22s ease-out}
+ .menuPage button:enabled:active,header button:enabled:active,.tools button:active,nav button:active{transform:scale(.975);transition-duration:75ms}
+ .modeGrid button svg:last-child{transition:background-color .18s,color .18s}
+ #options button,#rounds button,#fleet button,.thumbnail{transition:transform .18s ease,box-shadow .18s,border-color .18s}
+ #rounds button:enabled:hover,#options button:hover{transform:translateX(2px)}
+ nav button:hover .thumbnail, #fleet button:enabled:hover .thumbnail{transform:scale(1.055)}
+ body[data-page=garage] #garageDetails :is(#paint,#specs):not([inert]){animation:pageIn .18s ease-out}
+ #seasonMeter:before{transition:width .35s ease-out}
  @keyframes pageIn{from{opacity:0;transform:translateY(9px)}}
 }
 @media(max-width:1000px){
@@ -236,8 +237,14 @@ dialog dd{text-align:right;font-weight:760}
  header{gap:13px}
  .tabs{gap:12px}
  header .tabs button{font-size:12px}
- .modeGrid{grid-template-columns:1fr}
- .modeGrid button{min-height:114px}
+ .modeGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .modeGrid button{min-height:clamp(112px,15vh,135px);padding:12px 10px;gap:6px;align-content:start;border-radius:12px}
+ .modeGrid strong{font-size:clamp(14px,4.1vw,19px)}
+ .modeGrid span{font-size:12px;line-height:1.3;text-wrap:wrap}
+ .modeGrid button svg:first-child{width:22px;height:22px}
+ .modeGrid button svg:last-child{width:22px;height:22px;top:10px;right:8px}
+ .modeGrid small,.modeGrid kbd{top:11px;right:34px;padding:4px;font-size:10px}
+ .modeLayout{gap:14px}
  .pageTitle h2{font-size:clamp(30px,8vw,44px)}
  .primary,.secondary{padding:0 12px;gap:8px}
  .settings{padding:18px}
@@ -246,18 +253,18 @@ dialog dd{text-align:right;font-weight:760}
 @media(max-width:420px){.tools button{padding:0 8px}}
 
 /* Track artwork shared by Maps and Career */
-#drive,[data-page=multiplayer] .summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg')}
+[data-page=multiplayer] .summary,[data-map=alpine]{--scene:url('./trial-assets/Textures/alps.jpg')}
 [data-map=new-york]{--scene:url('./map-previews/new-york.jpg')}
-.modeGrid [data-go=drift],[data-page=drift] .summary,[data-map=japan]{--scene:url('./map-previews/japan-sakura.jpg')}
+[data-page=drift] .summary,[data-map=japan]{--scene:url('./map-previews/japan-sakura.jpg')}
 [data-map=london]{--scene:url('./map-previews/london.jpg')}
 [data-map=paris]{--scene:url('./map-previews/paris.jpg')}
-.modeGrid [data-go=speed],[data-page=speed] .summary,[data-map=dubai]{--scene:url('./map-previews/dubai.jpg')}
-.modeGrid [data-go=multiplayer],[data-map=rio]{--scene:url('./map-previews/rio.jpg')}
-.modeGrid [data-go=elimination],[data-map=caldera]{--scene:url('./map-previews/caldera.jpg')}
+[data-page=speed] .summary,[data-map=dubai]{--scene:url('./map-previews/dubai.jpg')}
+[data-map=rio]{--scene:url('./map-previews/rio.jpg')}
+[data-map=caldera]{--scene:url('./map-previews/caldera.jpg')}
 [data-map=desert]{--scene:url('./map-previews/desert.jpg')}
 [data-map=japan]{--horizon:20%}
 [data-map=alpine]{--horizon:36%}
-.mapPoster,.mapGrid button{position:relative;isolation:isolate;overflow:hidden;color:white;background-color:var(--ink);border-radius:12px;border:2px solid white;box-shadow:var(--shadow)}
+.mapPoster,.mapGrid button{position:relative;isolation:isolate;overflow:hidden;color:white;background-color:var(--ink);border-radius:12px;border:1px solid white;box-shadow:var(--shadow)}
 .mapGrid button{align-items:end;justify-content:start;text-align:left;font-style:italic;font-weight:820;letter-spacing:-.024em;text-shadow:0 1px 6px #050613aa;line-height:1.1}
 .mapGrid button:before,.mapPoster:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 32%,#05091750 52%,#060915ec),var(--scene) center var(--horizon,center)/cover}
 .mapGrid [data-distance]:after,.mapGrid [data-preview]:after{content:attr(data-distance);position:absolute;top:var(--tag);left:var(--tag);font:780 clamp(9px,.78vw,12px) Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;background:#fffffff2;color:var(--ink);text-shadow:none;border-radius:4px;padding:4px 7px}
@@ -272,7 +279,7 @@ dialog dd{text-align:right;font-weight:760}
 #mapBack{width:38px;aspect-ratio:1;border-radius:50%;border:1px solid #cdd3dc;background:white}
 #mapReturn{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #mapSwitch,.mapEvent{margin-left:auto}
-#mapSwitch{display:flex;background:#ffffffcf;border-radius:10px;padding:4px;gap:3px}
+#mapSwitch{display:flex;background:#ffffffde;border:1px solid var(--line);border-radius:10px;padding:4px;gap:3px}
 #mapSwitch button{height:38px;border-radius:7px;padding:0 16px;color:#495160;letter-spacing:-.02em}
 #mapSwitch button:hover{background:#ffffff88}
 #mapSwitch button[aria-pressed=true]{background:var(--sky);color:var(--ink);box-shadow:0 2px 6px #16192926}
@@ -281,7 +288,7 @@ dialog dd{text-align:right;font-weight:760}
 .mapLayout{display:grid;grid-template-rows:minmax(210px,1fr) minmax(202px,1fr);gap:calc(var(--gap) * 1.25)}
 .mapGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));--tag:clamp(7px,.8vw,14px);grid-template-rows:repeat(2,1fr);gap:var(--gap)}
 .mapGrid button{padding:clamp(10px,1.1vw,21px);font-size:clamp(16px,1.62vw,27px)}
-.mapGrid [aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 5px var(--accent),0 8px 22px #0c578b33}
+.mapGrid [aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 5px var(--accent),0 6px 14px #0c578b26}
 .mapGrid [aria-pressed=true]:after{content:"✓";left:auto;right:var(--tag);border:2px solid white;color:white;border-radius:50%;display:grid;place-items:center;background:var(--accent);height:20px;width:20px;font-size:14px;padding:0;text-shadow:none}
 .mapGrid [aria-pressed=true]:focus-visible{outline-offset:7px}
 .mapPoster{display:flex;flex-direction:column;justify-content:end;align-items:start;padding:clamp(24px,2.7vw,48px);gap:clamp(18px,3vh,36px);border-radius:18px}
@@ -297,7 +304,7 @@ dialog dd{text-align:right;font-weight:760}
 #outlineRoad{stroke-dasharray:1}
 #outlineStart{fill:var(--accent);stroke-width:3}
 #mapPoster .mapCopy{max-width:74%}
-#mapName{font-size:clamp(30px,min(5vw,8vh),82px);margin:1.3vh 0}
+#mapName{font-size:clamp(30px,min(4.6vw,7.6vh),78px);margin:1.3vh 0}
 #mapDetail{line-height:1.4}
 #startEvent{height:clamp(42px,6vh,60px)}
 @media(prefers-reduced-motion:no-preference){
@@ -381,11 +388,18 @@ dialog dd{text-align:right;font-weight:760}
 }
 
 /* Championship */
-.careerPoster{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:clamp(24px,2.5vw,46px);background:linear-gradient(#dff3ffad,transparent 28%,#fff4df22 41%,#fff4dcee 66%,#fff 98%),var(--scene) center/cover;color:var(--ink);border-radius:15px;text-align:left;font-size:15px;line-height:1.5}
-.careerPoster>svg{width:42px;height:42px;color:var(--ink);filter:drop-shadow(0 1px 3px #fff9)}
-.careerPoster strong{font-style:italic;font-size:clamp(36px,4vw,70px);line-height:1.08;letter-spacing:-.032em;text-transform:uppercase;font-weight:930}
-.careerPoster b{width:100%;display:flex;align-items:center;justify-content:space-between;padding-top:18px;margin-top:16px;border-top:1px solid var(--line)}
-.careerPoster:hover b{color:var(--accent)}
+.careerPoster{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  padding:clamp(22px,2.1vw,40px);
+  background:linear-gradient(transparent 23%,#fff9ef33 37%,#fff9ef 61%,#fff),var(--scene) center/cover;
+}
+.careerPoster strong{font-size:clamp(19px,1.7vw,29px);letter-spacing:-.035em;margin:1em 0 .4em;line-height:1.15}
+#seasonProgress{font-size:14px;color:var(--muted);font-weight:580}
+#seasonMeter{width:100%;height:5px;border-radius:3px;overflow:hidden;background:#dce4ec;margin:14px 0 24px}
+#seasonMeter:before{content:"";display:block;height:100%;width:var(--progress);background:var(--accent)}
+.careerPoster button{width:100%;justify-content:space-between}
 .wallet,.launchRow,.resultActions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .wallet strong{font-size:22px;letter-spacing:-.024em}
 .wallet span{font-size:14px;color:#555b67;font-weight:650}
@@ -430,8 +444,8 @@ dialog dd{text-align:right;font-weight:760}
 #fleet .thumbnail{max-width:min(20vw,23vh)}
 @media(max-width:1000px){
  .careerPoster{display:grid;grid-template-columns:auto 1fr auto;padding:18px 23px;gap:15px;background:var(--linen)}
- .careerPoster>span,.careerPoster>.eyebrow{display:none}
- .careerPoster b{margin:0;padding:0;border:none;gap:15px}
+ .careerPoster>.eyebrow,#seasonMeter{display:none}
+ .careerPoster strong{margin:0}
  #season{grid-template-columns:1fr 1fr}
 }
 @media(max-width:820px){
@@ -444,21 +458,28 @@ dialog dd{text-align:right;font-weight:760}
  #fleet .thumbnail{max-width:100%}
  .wallet{gap:10px}
  .wallet strong{font-size:17px}
- .careerPoster strong{font-size:27px}
- .careerPoster>svg{width:28px;height:28px}
+ .careerPoster{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .careerPoster button{grid-row:1/3;grid-column:2}
+ #seasonProgress{font-size:12px}
 }
 @media(max-width:480px){
-  .launchRow{gap:10px;padding-top:14px}
+  #career .pageTitle{margin-bottom:14px}
+  #season{gap:14px}
+  #eventArt{min-height:245px;gap:12px}
+  #rounds{margin-top:10px;gap:6px}
+  #rounds button{padding:7px 10px;gap:2px 9px}
+  .launchRow{gap:10px;padding-top:12px}
   .launchRow>span{flex:1;min-width:0}
   .launchRow strong{font-size:14px}
-  #eventArt{padding:16px}
+  #eventArt{padding:14px}
   #eventArt>.eyebrow{font-size:10px;letter-spacing:.09em}
   #eventTitle{font-size:clamp(26px,7.5vw,34px)}
   #eventGoal{font-size:clamp(14px,4.4vw,17px)}
   #eventHint{font-size:13px}
-  .careerPoster{gap:9px;padding-inline:12px}
-  .careerPoster b{gap:5px;font-size:12px}
-  .careerPoster strong{font-size:22px}
+  .careerPoster{gap:8px;padding:15px}
+  .careerPoster button{font-size:12px}
+  .careerPoster strong{font-size:16px}
+  .careerPoster button{padding-inline:10px;gap:4px}
 }
 
-#race,[data-page=elimination] .summary,[data-map=harbor]{--scene:url('./map-previews/harbor-day.jpg')}
+[data-page=elimination] .summary,[data-map=harbor]{--scene:url('./map-previews/harbor-day.jpg')}

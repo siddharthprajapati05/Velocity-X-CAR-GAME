@@ -1,12 +1,12 @@
 # Home and Garage
 
-Home uses [light menu artwork](../ui/light-showroom-menu.png) based on the supplied [showroom artwork](../ui/Zero%20Gravity%20Supra%20Showroom.png). [Home styles](home.css) position the car selector and four menu buttons in the artwork’s 1672 × 941 coordinate system. Portrait layouts stack the buttons below the showroom. Home opens on the Lamborghini Aventador and renders the selected 3D car with its saved paint.
+Home uses HTML buttons, SVG icons and a [responsive layout](home.css) around the selected 3D car. The menu shows collection size, circuit count and career progress. On portrait screens it sits below the car. Home opens on the Lamborghini Aventador and uses its saved paint.
 
 [The Home camera](showroom.ts) fits the projected outline of the selected car as the player rotates it. Home and Garage reuse the driving mirror camera for the floor reflection, which is disabled on Low. The renderer captures the window wall and ceiling lights once for paint and glass reflections. Each car uses its original proportions, with contact shadows placed under its four wheel pivots. The Home orbit is independent of the Garage camera.
 
 ## Waterfront background
 
-The built-in imagegen tool filled in the showroom hidden by the menu in the supplied artwork. [The clean background](../ui/waterfront-showroom.png) extends behind the car and all four buttons. The light menu illustration supplies the logo and button artwork. CSS draws the selector arrows.
+The built-in imagegen tool filled in the showroom hidden by the menu in the supplied artwork. [The clean background](../ui/waterfront-showroom.png) extends behind the car and all four buttons. The [ZG monogram](zero-gravity.svg) is shared with the navigation bar.
 
 ### Prompt
 
@@ -46,7 +46,7 @@ Use the attached original racing game driver as identity reference. Make a singl
 Photograph the exact same original 27-year-old racing driver character from the reference image from a perfectly side-on angle. True 90-degree profile view, his nose facing the LEFT edge of the picture, only ONE eye visible. His gaze is level, straight ahead to image left, chin level, head upright. Square image, very tight head and neck crop, full head fills 93 percent of frame height, tip of nose and back of head both fully inside the image. Preserve the precise identity, warm olive-tan skin, dark wavy swept hair and short tapered fade above ear, brown eyes, short groomed stubble and hint of a smile, healthy natural skin, in the reference. Hyper-real skin pores, stubble and ear detail. Same very soft diffuse even photogrammetry lighting with minimal shading, no highlights, no rim lighting, no specular glare. Orthographic long lens portrait photograph with no distortion. The exact same level of realistic detail. Plain light brown backdrop. No other views or text, no graphics, no injuries.
 
 
-## Light menu artwork
+## Archived light menu artwork
 
 The built-in imagegen tool produced [light-showroom-menu.png](../ui/light-showroom-menu.png) from the original showroom screenshot.
 
