@@ -1,14 +1,13 @@
 import { configureGraphics, resolution } from './graphics.ts'
 import { names, type Track } from './tracks'
 import { vehicleLights } from './vehicle-lights'
-import { homeView, previewPitch, previewYaw, showCabin, showroomWindows } from './showroom'
+import { homeView, previewPitch, previewYaw, showCabin, studioLighting, contactShadow } from './showroom'
 import { progress, stages, type Challenge } from './progress'
 import { createMenu } from './menu'
 import type { createTestDrive, ReturnPage } from './test-drive'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { gridAssets, loadCar, release } from './models'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import cars, { homeIndex } from './collection.ts'
 import { createPainter, palette, paintShades, savedPaint, savePaint, type Paint, type PaintZone, type Finish } from './paint'
 import './style.css'
@@ -23,42 +22,25 @@ const canvas = document.querySelector('canvas')!
 function garage() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   const scene = new T.Scene()
-  const pmrem = new T.PMREMGenerator(renderer)
-  const room = new RoomEnvironment()
-  const garageLight = pmrem.fromScene(room, 0.04).texture
-  showroomWindows(room)
-  const homeLight = pmrem.fromScene(room, 0.025).texture
-  scene.environment = homeLight
-  scene.environmentIntensity = 0.83
-  room.dispose()
-  pmrem.dispose()
-
+  scene.environment=studioLighting(renderer)
+  scene.environmentIntensity=.95
+  renderer.toneMapping=T.NeutralToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const key = new T.DirectionalLight(0xfff4e8, 2)
+  const key = new T.DirectionalLight(0xfff4e8, 1.45)
   key.position.set(-4, 8, 4)
   key.castShadow = true
+  // Both preview cameras orbit a stationary car.
+  key.shadow.autoUpdate = false
   key.shadow.mapSize.set(1024, 1024)
   key.shadow.radius = 5
-  key.shadow.normalBias = 0.012
+  key.shadow.normalBias = 0.009
+  key.shadow.bias = -.00012
   const ground = new T.Mesh(new T.PlaneGeometry(30,30), new T.ShadowMaterial({opacity:0.19}))
   ground.rotation.x = -Math.PI/2
   ground.receiveShadow = true
-  const contact = document.createElement('canvas')
-  contact.width = contact.height = 128
-  const ctx = contact.getContext('2d')!
-  const fade = ctx.createRadialGradient(64,64,0,64,64,64)
-  fade.addColorStop(0,'rgba(13,21,31,0.55)')
-  fade.addColorStop(0.53,'rgba(13,21,31,0.31)')
-  fade.addColorStop(1,'rgba(13,21,31,0)')
-  ctx.fillStyle = fade
-  ctx.fillRect(0,0,128,128)
-  const shade = new T.Mesh(new T.PlaneGeometry(3.9,6.5), new T.MeshBasicMaterial({
-    transparent:true, map:new T.CanvasTexture(contact), depthWrite:false
-  }))
-  shade.rotation.x = -Math.PI/2
-  shade.position.y = 0.002
-  const rim=new T.DirectionalLight(0xc8dcff,1.55)
+  const {mesh:shade,fit:fitShadow}=contactShadow()
+  const rim=new T.DirectionalLight(0xd4e3ff,.85)
   rim.position.set(3,4,-3)
   scene.add(key,rim,ground,shade)
   const camera = new T.PerspectiveCamera(23.5,1,0.1,80)
@@ -191,7 +173,6 @@ function garage() {
       tile.style.setProperty('--glint',x*100+'% '+y*100+'%')
     }
   }
-  let openingTrial = false
   const drives=new Map<Track,ReturnType<typeof createTestDrive>>()
   let track:Track='alpine'
   let test:ReturnType<typeof createTestDrive> | undefined
@@ -204,7 +185,7 @@ function garage() {
     }else if(active){
       restoreCabin=showCabin(active.car,cars[current].id)
     }
-    renderer.toneMapping=on && track==='desert'?T.NeutralToneMapping:T.NoToneMapping
+    renderer.toneMapping=!on || track==='desert'?T.NeutralToneMapping:T.NoToneMapping
     renderer.toneMappingExposure=1
     document.body.classList.toggle('driving',on)
     hud.hidden=!on
@@ -213,11 +194,9 @@ function garage() {
   }
   async function begin(race:boolean,selectedTrack:Track,challenge?:Challenge) {
     if(challenge?.stage!==undefined && cars[current]?.id!==progress.selected)return
-    if (!active || driving || openingTrial || menu.blocked) return
+    if (!active || driving || menu.blocked) return
     const car = active
-    openingTrial = true
     menu.setBusy(true)
-    menu.ready(false)
     track=selectedTrack
     el('menuStatus').textContent = 'Loading '+names[track]+'…'
     try {
@@ -237,9 +216,7 @@ function garage() {
       console.error(error)
       if (active === car) el('menuStatus').textContent = 'Could not open the circuit. Try again.'
     } finally {
-      openingTrial = false
       menu.setBusy(false)
-      menu.ready(!!active)
     }
   }
   menu.onStart=begin
@@ -279,11 +256,6 @@ function garage() {
     renderer.setPixelRatio(Math.min(devicePixelRatio,driving?scale:2))
     renderer.setSize(w,h,false)
     if (driving) return test?.invalidate()
-    const onHome=menu.page==='home'
-    scene.environment=onHome?homeLight:garageLight
-    scene.environmentIntensity=onHome ? .72 : .83
-    // The lit car stays stationary while the Home camera travels around it.
-    key.shadow.autoUpdate=!onHome
     key.shadow.needsUpdate=true
     camera.setViewOffset(w,h,w*.025,0,w,h)
     reset()
@@ -306,30 +278,31 @@ function garage() {
     if (selection) return
     while (!active) {
       const requested = current
+      const {id,catalogIndex}=cars[requested]
       selection=new AbortController()
       try {
-        const model = await loadCar(cars[requested].catalogIndex,selection.signal)
+        const model = await loadCar(catalogIndex,selection.signal)
         if (requested !== current) {
           release(model.car)
           continue
         }
-        painter=createPainter(model.car,cars[requested].id,model.height)
+        painter=createPainter(model.car,id,model.height)
         paintPanel.disabled=!painter
         el('paintZones').hidden=!painter?.accent
         if(painter?.accent){
-          const accent=savedPaint(cars[requested].id,'accent')
+          const accent=savedPaint(id,'accent')
           painter.accent.apply(accent)
           zones.accent.style.setProperty('--color',accent?.color??painter.accent.factoryColor)
         }
         selectZone('body')
         active = model
-        menu.ready(!openingTrial)
+        menu.ready(true)
         scene.add(model.car)
-        restoreCabin=showCabin(model.car,cars[requested].id)
-        home.setCar(model.car,model.height,cars[requested].id)
+        restoreCabin=showCabin(model.car,id)
+        home.setCar(model.car,model.height,id)
         key.shadow.needsUpdate=true
-        shade.scale.y=model.longitudinal
-        showroomLamps=vehicleLights(scene,cars[requested].id)
+        fitShadow(model.wheels,model.longitudinal)
+        showroomLamps=vehicleLights(scene,id)
         switchLights(lightsOn)
         ground.visible = shade.visible = true
         el('menuStatus').textContent = ''
@@ -347,7 +320,7 @@ function garage() {
   function select(index:number) {
     const next = (index+cars.length)%cars.length
     if (current === next && active) return
-    if (driving || openingTrial) return
+    if (driving || menu.blocked) return
     if(current!==next)selection?.abort()
     showroomLamps?.dispose()
     showroomLamps=undefined
@@ -366,8 +339,6 @@ function garage() {
     menu.setCar(name)
     title.textContent=model.join(' ')
     el('meta').textContent=maker
-    el('homeMaker').textContent=maker
-    el('homeModel').textContent=title.textContent
     el('edition').hidden=!role
     el('edition').textContent=role
     el('specSpeed').textContent=String(Math.round(specs.topSpeed))
@@ -427,19 +398,14 @@ function garage() {
     if (event.key==='ArrowLeft') select(current-1)
     if (event.key==='ArrowRight') select(current+1)
   })
-  el('rotate').onclick = ()=>{
-    controls.autoRotate = !controls.autoRotate
-    el('rotate').setAttribute('aria-pressed',String(controls.autoRotate))
+  function rotate(enabled:boolean){
+    controls.autoRotate=enabled
+    el('rotate').setAttribute('aria-pressed',String(enabled))
   }
-  el('reset').onclick = ()=>{
-    controls.autoRotate=false
-    el('rotate').setAttribute('aria-pressed','false')
-    reset()
-  }
-  el('side').onclick = ()=>{
-    controls.autoRotate = false
-    el('rotate').setAttribute('aria-pressed','false')
-    reset(true)
+  el('rotate').onclick=()=>rotate(!controls.autoRotate)
+  for(const view of ['reset','side'])el(view).onclick=()=>{
+    rotate(false)
+    reset(view==='side')
   }
   select(homeIndex)
   let previous = 0
@@ -452,10 +418,11 @@ function garage() {
     }
     if (!menu.inStudio)return
     if (controls.enabled && controls.autoRotate) controls.update(delta)
+    const low=graphics.quality==='low'
     if(menu.page==='home' && active){
-      if(document.hidden || menu.blocked)return
-      home.draw(renderer,delta,dirty,graphics.quality==='low')
-    }else if(dirty)renderer.render(scene,camera)
+      if(document.hidden || menu.blocked || !home.update(delta,dirty,low))return
+    }else if(!dirty)return
+    home.draw(renderer,low || !active)
     dirty = false
   })
 }

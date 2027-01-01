@@ -1,6 +1,11 @@
 node_modules/
 dist/
 tests/
+offline.mjs
+render.yaml
+README.md
+src/SHOWROOM.md
+src/map-previews/README.md
 **/._*
 **/.DS_Store
 Zero Gravity.html

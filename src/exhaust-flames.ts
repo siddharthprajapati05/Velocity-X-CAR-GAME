@@ -23,7 +23,8 @@ export const outlets:Record<string,Outlet[]>={
   'pagani-huayra':[...pair(0.042,0.677,-2.147,0.028),...pair(0.042,0.593,-2.166,0.028)]
 }
 for (const [id,pipes] of Object.entries(outlets)) {
-  for (const pipe of pipes) pipe[2]*=lengthScale(id)
+  const scale=lengthScale(id)
+  for (const pipe of pipes) for(let i=0;i<pipe.length;i++) pipe[i]*=scale
 }
 
 // A small repeating noise volume gives the main view and puddle reflection

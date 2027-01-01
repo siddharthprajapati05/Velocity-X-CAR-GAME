@@ -2,7 +2,7 @@ import { outlets } from '../src/exhaust-flames.ts'
 import { createPainter, damagePaint, paintShades, palette, savePaint, savedPaint } from '../src/paint.ts'
 import { footprint, frameCar, previewPitch, previewYaw, showCabin } from '../src/showroom.ts'
 import { fitCar } from '../src/car-fit.ts'
-import { poseWheels } from '../src/wheels.ts'
+import { poseWheels, wheelParts } from '../src/wheels.ts'
 import assert from 'node:assert/strict'
 import {test,after} from 'node:test'
 import { readFile } from 'node:fs/promises'
@@ -37,17 +37,23 @@ for (const {id,source,yaw} of cars) {
     scene.rotation.y = yaw*Math.PI/180
     const size = new Box3().setFromObject(scene,true).getSize(new Vector3())
     assert.ok(size.z>size.x && size.x>size.y && size.y>0)
+    const materials=[]
+    scene.traverse(node=>{if(node.isMesh)materials.push(node.material)})
     const {height,wheels}=fitCar(scene,yaw,id)
+    for(const index of wheelParts(id).tyres){
+      assert.equal(materials[index].metalness,0,id+' tyre rubber')
+      assert.ok(materials[index].roughness>=.6)
+    }
     const bounds=new Box3().setFromObject(scene,true)
     const fitted=bounds.getSize(new Vector3())
-    const expected=size.y*4.4/size.z*(id==='toyota-supra'?1:1.15)
-    assert.ok(Math.abs(fitted.y-expected)<0.001 && Math.abs(height-expected)<0.001)
     const length={
       'porsche-911-gt3-rs':5.28,'audi-r8':5.06,'bmw-m3':5.082,
       'ford-mustang':4.62,'nissan-gt-r-r35':4.62,'bugatti-chiron':4.532
     }[id]??4.4
     assert.ok(Math.abs(bounds.min.y)<0.001 && Math.abs(fitted.z-length)<0.001)
-    assert.ok(Math.abs(fitted.x-size.x*4.4/size.z)<0.001)
+    const expected=size.multiplyScalar(length/size.z)
+    assert.ok(fitted.distanceTo(expected)<.001,id+' should retain source proportions')
+    assert.ok(Math.abs(height-expected.y)<.001)
     // Check both portrait and desktop framing throughout a full drag.
     const outline=footprint(scene)
     for(const aspect of [1.25,1.8]){
@@ -97,6 +103,8 @@ for (const {id,source,yaw} of cars) {
         const y=new Vector3().fromBufferAttribute(position,i).applyMatrix4(panel.matrixWorld).y
         assert.ok(Math.abs(paintHeight.getX(i)*height-y)<.0001)
       }
+      assert.ok(original.get(panel).isMeshPhysicalMaterial)
+      assert.equal(original.get(panel).clearcoat,1)
       assert.equal(panel.material.color.getHexString(),'02fc7a')
       assert.doesNotMatch(original.get(panel).name,/glass|tire|tyre|window|rim|light/i)
       paintedBounds.expandByObject(panel,true)
@@ -173,7 +181,7 @@ for (const {id,source,yaw} of cars) {
     }[id]
     if(axles) for(const {pivot,front,radius} of wheels){
       assert.ok(Math.abs(pivot.position.z-axles[front?0:1])<.002)
-      assert.ok(Math.abs(radius-axles[front?2:3])<.002)
+      assert.ok(Math.abs(radius-axles[front?2:3]*length/4.4)<.002)
     }
     if(id==='bmw-m3' || id==='porsche-911-gt3-rs') for(const {pivot,front,axle} of wheels){
       if(id==='porsche-911-gt3-rs')assert.ok(Math.abs(pivot.position.z-(front?1.434:-1.402))<.002)
@@ -206,6 +214,13 @@ test('Supra keeps its continuous skin below the lock and transparent side glass 
     return ray.intersectObject(car)
   }
   const shell=side(.55,0)[0].object
+  const normals=shell.geometry.getAttribute('normal')
+  let lit=0
+  const normal=new Vector3()
+  for(let i=0;i<normals.count;i++){
+    if(normal.fromBufferAttribute(normals,i).lengthSq()>.99)lit++
+  }
+  assert.ok(lit>normals.count*.99,'Supra paint needs unit normals for reflections')
   const rear=side(.6,-.79)[0].point
   const quarter=side(.93,-.74)[0].point
   for(const finish of [null,{color:'#155bf0',finish:'gloss'}]){
@@ -225,7 +240,7 @@ test('Supra keeps its continuous skin below the lock and transparent side glass 
 test('Audi R8 keeps solid body panels and transparent windows after repainting',async()=>{
   const id='audi-r8'
   const {scene:car}=await loader.loadAsync(embedded[id])
-  const {height}=fitCar(car,0,id)
+  const {height,longitudinal}=fitCar(car,0,id)
   const painter=createPainter(car,id,height)
   car.updateMatrixWorld(true)
   const ray=new Raycaster(new Vector3(),new Vector3(-1,0,0))
@@ -247,7 +262,7 @@ test('Audi R8 keeps solid body panels and transparent windows after repainting',
     assert.ok(shell.geometry.hasAttribute('paintHeight'))
     assert.equal(glass.object.material.transparent,true)
     assert.equal(side(.38,-.41).object,blade)
-    assert.ok(panel.point.x<1 && glass.point.x<1)
+    assert.ok(panel.point.x<longitudinal && glass.point.x<longitudinal)
   }
   painter.dispose()
 })

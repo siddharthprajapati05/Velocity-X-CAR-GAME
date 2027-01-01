@@ -44,6 +44,7 @@ export function createMenu(){
   const choices=new Map<Preview,number>()
   const dialog=el('controls') as HTMLDialogElement
   const maps=buttons('.mapGrid button')
+  const playButtons=buttons('[data-play]')
   const defaultMap=maps.find(button=>button.dataset.map==='alpine')??maps[0]
   const poster=el('mapPoster')
   const outline=el('mapOutline')
@@ -59,11 +60,13 @@ export function createMenu(){
     menu.onStart(!stage.target,stage.city?'new-york':'alpine',{stage:index,target:stage.target})
   })
   function updateStart(){
-    career.ready(carReady && !busy)
+    const ready=carReady && !busy
+    career.ready(ready)
+    for(const button of playButtons)button.disabled=!ready
     const available=Object.hasOwn(names,poster.dataset.map??'')
     const playable=available && (mode==='race'||mode==='trial'||mode==='drift'||mode==='elimination')
     start.hidden=!playable
-    start.disabled=!playable || !carReady || busy
+    start.disabled=!playable || !ready
     el('mapNote').hidden=playable
     el('mapNote').textContent=available?'Mode preview only':'Map preview only'
   }
@@ -120,7 +123,7 @@ export function createMenu(){
     }else item.dataset.distance=item.dataset.detail!.split(' · ')[0]
     item.onclick=()=>selectMap(item)
   }
-  for(const button of buttons('[data-play]'))button.onclick=()=>openMaps(button.dataset.play as EventMode)
+  for(const button of playButtons)button.onclick=()=>openMaps(button.dataset.play as EventMode)
   el('browseMaps').onclick=()=>openMaps(page as Preview)
   el('mapBack').onclick=()=>show(mapParent)
   start.onclick=()=>{
@@ -215,11 +218,7 @@ export function createMenu(){
     setCar(name:string){
       for(const label of document.querySelectorAll('[data-car]'))label.textContent=name
     },
-    ready(enabled:boolean){
-      carReady=enabled
-      updateStart()
-      for(const button of buttons('[data-play]'))button.disabled=!enabled
-    }
+    ready(enabled:boolean){carReady=enabled;updateStart()}
   }
   return menu
 }

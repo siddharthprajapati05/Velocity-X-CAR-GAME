@@ -2,7 +2,7 @@
 
 Home uses [light menu artwork](../ui/light-showroom-menu.png) based on the supplied [showroom artwork](../ui/Zero%20Gravity%20Supra%20Showroom.png). [Home styles](home.css) position the car selector and four menu buttons in the artwork’s 1672 × 941 coordinate system. Portrait layouts stack the buttons below the showroom. Home opens on the Lamborghini Aventador and renders the selected 3D car with its saved paint.
 
-[The Home camera](showroom.ts) fits the projected outline of the selected car as the player rotates it. It reuses the driving mirror camera for the marble reflection, which is disabled on Low. The showroom window lights are captured once for paint and glass reflections. The Home orbit is independent of the Garage camera.
+[The Home camera](showroom.ts) fits the projected outline of the selected car as the player rotates it. Home and Garage reuse the driving mirror camera for the floor reflection, which is disabled on Low. The renderer captures the window wall and ceiling lights once for paint and glass reflections. Each car uses its original proportions, with contact shadows placed under its four wheel pivots. The Home orbit is independent of the Garage camera.
 
 ## Waterfront background
 

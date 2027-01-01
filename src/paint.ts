@@ -61,13 +61,71 @@ export function paintShades(color:string) {
 }
 
 const finishes={
-  gloss:{metalness:0.56,roughness:0.24,clearcoat:0.92,clearcoatRoughness:0.12},
+  gloss:{metalness:0.39,roughness:0.29,clearcoat:1,clearcoatRoughness:0.095},
   satin:{metalness:0.55,roughness:0.43,clearcoat:0.34,clearcoatRoughness:0.35},
   matte:{metalness:0.16,roughness:0.79,clearcoat:0,clearcoatRoughness:0.8}
 }
 export type Finish=keyof typeof finishes
 export type Paint={color:string,finish:Finish,shade?:number}
 export type PaintZone='body'|'accent'
+
+// The R8 export uses texture brightness as alpha even on solid surfaces.
+// Only the windows, lamp lenses and decal overlays need blending.
+const audiBlended = new Set([
+  'Meshpart8Mtl', 'Meshpart20Mtl', 'Meshpart16Mtl',
+  'Meshpart1Mtl', 'Meshpart6Mtl', 'Meshpart49Mtl', 'Meshpart60Mtl', 'Meshpart65Mtl', 'Meshpart66Mtl'
+])
+
+// Keep the source paint textures, decals and normal maps. Some GLBs only
+// provide the standard metallic/roughness model, without a clear top coat.
+export function prepareMaterials(meshes:T.Mesh[],id:string,tyres:number[]){
+  const prepared=new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>()
+  const rubber=new Set(tyres.map(index=>meshes[index].material))
+  for(const mesh of meshes){
+    const mat=mesh.material
+    if(!(mat instanceof T.MeshStandardMaterial))continue
+    const shared=prepared.get(mat)
+    if(shared){
+      mesh.material=shared
+      continue
+    }
+    if(id==='audi-r8' && !audiBlended.has(mat.name)){
+      mat.transparent=false
+      mat.opacity=1
+      mat.depthWrite=true
+    }
+    let finish=mat
+    if(mat.name===panels[id]){
+      const paint=mat instanceof T.MeshPhysicalMaterial ? mat : new T.MeshPhysicalMaterial()
+      if(paint!==mat){
+        T.MeshStandardMaterial.prototype.copy.call(paint,mat)
+        paint.defines={STANDARD:'',PHYSICAL:''}
+      }
+      paint.setValues(finishes.gloss)
+      if(id==='bugatti-chiron')paint.color.setHex(0x191d21)
+      finish=paint
+    }else if(rubber.has(mat) || /^(Tires_2|Profiel01|tire)$/.test(mat.name)){
+      mat.metalness=0
+      mat.roughness=mat.roughnessMap ? .95 : .69
+      if(!mat.map)mat.color.setHex(0x242528)
+    }else if(/carbon|carrbon/i.test(mat.name)){
+      if(mat.name==='Carbon')mat.color.multiplyScalar(.24)
+      mat.roughness=mat.roughnessMap ? .7 : .31
+      mat.metalness=.22
+    }else if(/rim|lazang|pag_wheels_b|wheels_chrome/i.test(mat.name)){
+      mat.metalness=.86
+      mat.roughness=mat.roughnessMap ? .62 : .31
+      if(mat.color.r>.7)mat.color.multiplyScalar(.34)
+    }else if(mat.name==='Black_Plastic' || mat.name==='Plastic'){
+      mat.roughness=.52
+      mat.metalness=0
+    }else if(mat.name==='Glass_Lights' || mat.name==='GlassClear'){
+      mat.roughness=.085
+    }
+    prepared.set(mat,finish)
+    mesh.material=finish
+  }
+}
 
 // Preserve the custom gradient when Three.js copies a material.
 class BodyPaint extends T.MeshPhysicalMaterial {
@@ -97,7 +155,7 @@ class BodyPaint extends T.MeshPhysicalMaterial {
     `+shader.fragmentShader.replace('#include <lights_physical_fragment>',`
       float up = (normal * mat3(viewMatrix)).y;
       float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
-      float tone = 0.84 * (vPaintHeight - 0.48) + 0.49 * up + 0.23 * edge * edge;
+      float tone = 0.31 * (vPaintHeight - 0.48) + 0.12 * up + 0.08 * edge * edge;
       tone = clamp(tone + paintShade, -1.0, 1.0);
       diffuseColor.rgb = mix(paintDeep, diffuseColor.rgb, pow2(1.0 + min(tone, 0.0)));
       diffuseColor.rgb = mix(diffuseColor.rgb, paintHighlight, pow2(max(tone, 0.0)));
@@ -181,6 +239,16 @@ function bindPaint(bindings:Binding[],height:number,label:string,factoryColor?:s
   }
 }
 
+// Initial showroom finishes. Choosing the factory reset still restores the GLB.
+const initialPaint:Record<string,string>={
+  'lamborghini-aventador':palette[0][1],
+  'toyota-supra':'#101010',
+  'ferrari-laferrari':'#c81117',
+  'audi-r8':'#164278',
+  'nissan-gt-r-r35':'#535a61',
+  'pagani-huayra':'#532940'
+}
+
 // File URLs and private windows can deny storage. Keep selections for this
 // session even if the browser disallows persistent preferences.
 const choices=new Map<string,Paint|null>()
@@ -200,8 +268,7 @@ export function savedPaint(id:string,zone:PaintZone='body'):Paint|null {
       }
     }
   } catch { /* Use the showroom default. */ }
-  if(key==='toyota-supra')return {color:'#101010',finish:'gloss'}
-  return key==='lamborghini-aventador'?{color:palette[0][1],finish:'gloss'}:null
+  return initialPaint[key]?{color:initialPaint[key],finish:'gloss'}:null
 }
 
 export function savePaint(id:string,paint:Paint|null,zone:PaintZone='body') {

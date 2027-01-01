@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { lengthScale } from './driving.ts'
+import type { Wheel } from './wheels.ts'
 import { coupeInterior } from './supra.ts'
 import { mirrorView, reflectVehicle, reflectionLayer } from './winter-pavement.ts'
 
@@ -96,24 +98,80 @@ function marble(scene:T.Scene){
   }
 }
 
-// Bright window panels in the reflection environment give glass, wheels and
-// clearcoat continuous bands of light as the viewing angle changes.
-export function showroomWindows(room:T.Scene){
-  const pane=new T.PlaneGeometry(2.8,6)
-  const glass=new T.MeshBasicMaterial({color:new T.Color(2.1,2.5,3.1),side:T.DoubleSide})
+// Capture the window wall, dark framing, floor bounce and overhead light
+// strips once. Linear intensities above one give sharp clearcoat highlights.
+export function studioLighting(renderer:T.WebGLRenderer){
+  const room=new T.Scene()
+  room.background=new T.Color(0x343941)
+  const plane=new T.PlaneGeometry()
+  const materials:T.Material[]=[]
+  function panel(w:number,h:number,x:number,y:number,z:number,color:T.Color,axis:'x'|'y'|'z'='z'){
+    const material=new T.MeshBasicMaterial({color,side:T.DoubleSide})
+    materials.push(material)
+    const mesh=new T.Mesh(plane,material)
+    mesh.scale.set(w,h,1)
+    mesh.position.set(x,y,z)
+    if(axis==='x')mesh.rotation.y=Math.PI/2
+    if(axis==='y')mesh.rotation.x=Math.PI/2
+    room.add(mesh)
+  }
+  panel(24,24,0,-3,0,new T.Color(.21,.205,.20),'y')
+  panel(22,22,0,7,0,new T.Color(.16,.15,.14),'y')
   for(let i=-3;i<=3;i++){
-    const panel=new T.Mesh(pane,glass)
-    panel.position.set(i*3.05,5.6,-8)
-    room.add(panel)
+    panel(2.84,6,i*3,2.6,-9,new T.Color(2.3,2.85,3.6))
+    panel(2.84,1.2,i*3,.2,-8.95,new T.Color(.55,.69,.82))
+    panel(2.84,4.6,9,2,i*3,new T.Color(1.35,1.58,1.9),'x')
   }
-  const strip=new T.PlaneGeometry(.18,17)
-  const warm=new T.MeshBasicMaterial({color:new T.Color(6,4.8,3.4),side:T.DoubleSide})
-  for(const x of [-5,-2,2,5]){
-    const light=new T.Mesh(strip,warm)
-    light.rotation.x=Math.PI/2
-    light.position.set(x,8,0)
-    room.add(light)
+  panel(15,2.5,-8,3.6,0,new T.Color(3.8,3.95,4.1),'x')
+  panel(13,.45,-8,.4,0,new T.Color(1.25,1.18,1.08),'x')
+  panel(13,2,0,4,9,new T.Color(2.6,2.45,2.28))
+  for(const x of [-5,-3.9,3.9,5])panel(.33,16,x,6,0,new T.Color(6.4,6.2,6),'y')
+  const probe=new T.PMREMGenerator(renderer)
+  try{return probe.fromScene(room,.012).texture}
+  finally{
+    probe.dispose()
+    plane.dispose()
+    for(const material of materials)material.dispose()
   }
+}
+
+// The blurred body shadow and small tyre contact patches share one decal.
+export function contactShadow(){
+  const canvas=document.createElement('canvas')
+  canvas.width=256
+  canvas.height=384
+  const ctx=canvas.getContext('2d')!
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const mesh=new T.Mesh(new T.PlaneGeometry(4,6),new T.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,toneMapped:false
+  }))
+  mesh.rotation.x=-Math.PI/2
+  mesh.position.y=.002
+  function patch(x:number,z:number,w:number,h:number,opacity:number){
+    ctx.save()
+    ctx.translate(128+64*x,192+64*z)
+    ctx.scale(64*w,64*h)
+    const fade=ctx.createRadialGradient(0,0,0,0,0,1)
+    fade.addColorStop(0,'rgba(8,10,15,'+opacity+')')
+    fade.addColorStop(.5,'rgba(8,10,15,'+opacity*.75+')')
+    fade.addColorStop(1,'rgba(8,10,15,0)')
+    ctx.fillStyle=fade
+    ctx.fillRect(-1,-1,2,2)
+    ctx.restore()
+  }
+  function fit(wheels:Wheel[],scale:number){
+    mesh.scale.setScalar(scale)
+    ctx.clearRect(0,0,256,384)
+    for(const z of [-1.16,0,1.16])patch(0,z,1.45,1.62,.9)
+    for(const {pivot} of wheels){
+      const x=pivot.position.x/scale,z=pivot.position.z/scale
+      patch(x,z,.46,.51,.8)
+      patch(x,z,.28,.24,1)
+    }
+    map.needsUpdate=true
+  }
+  return {mesh,fit}
 }
 
 // The exports use different materials for glazing, lamp covers and trim.
@@ -136,9 +194,20 @@ const windows:Record<string,[string,number,string?]>={
 export function showCabin(car:T.Group,id:string){
   const [outer,opacity,inner]=windows[id]
   const glass=new T.MeshStandardMaterial({
-    color:0x647f91,metalness:.28,roughness:.095,side:T.DoubleSide,
+    color:0x243540,metalness:0,roughness:.075,side:T.DoubleSide,
     transparent:true,opacity,depthWrite:false
   })
+  // Increase reflectance towards the edges of the windscreen while
+  // keeping the view through the centre clear enough to see the cockpit.
+  glass.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge=1.0-abs(dot(normal,normalize(vViewPosition)));
+      diffuseColor.a=mix(diffuseColor.a,0.85,edge*edge);
+      outgoingLight+=(reflectedLight.indirectSpecular+reflectedLight.directSpecular)
+                     *(1.0-diffuseColor.a)*.62/diffuseColor.a;
+      #include <opaque_fragment>
+    `)
+  }
   const originals=new Map<T.Mesh,T.Material>()
   car.traverse(part=>{
     if(!(part instanceof T.Mesh) || Array.isArray(part.material))return
@@ -152,7 +221,7 @@ export function showCabin(car:T.Group,id:string){
   if(id==='nissan-gt-r-r35' || id==='ford-mustang'){
     cabin=coupeInterior(true)
     cabin.matrixAutoUpdate=false
-    cabin.matrix.copy(car.matrix).invert().scale(new T.Vector3(.96,1.075,1.04))
+    cabin.matrix.copy(car.matrix).invert().scale(new T.Vector3(.96,.94,1).multiplyScalar(lengthScale(id)))
     cabin.layers.enable(reflectionLayer)
     car.add(cabin)
   }
@@ -167,31 +236,6 @@ export function showCabin(car:T.Group,id:string){
   }
 }
 
-// Polish the Aventador's carbon panels and lamp covers on Home.
-function polish(car:T.Group){
-  const restore=new Map<T.MeshStandardMaterial,()=>void>()
-  car.traverse(part=>{
-    if(!(part instanceof T.Mesh))return
-    const material=part.material
-    if(!(material instanceof T.MeshStandardMaterial) || restore.has(material))return
-    const {name,roughness,metalness}=material
-    if(!['Carbon','Glass_Lights'].includes(name))return
-    const color=material.color.clone()
-    restore.set(material,()=>{
-      material.color.copy(color)
-      Object.assign(material,{roughness,metalness})
-    })
-    if(name==='Carbon'){
-      material.color.multiplyScalar(.3)
-      material.roughness=.24
-      material.metalness=.32
-    }else{
-      material.roughness=.085
-    }
-  })
-  return ()=>{for(const undo of restore.values())undo()}
-}
-
 export function homeView(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.PerspectiveCamera,enabled:()=>boolean) {
   const floor=marble(scene)
   const orbit=document.getElementById('homeOrbit')!
@@ -200,8 +244,6 @@ export function homeView(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspec
   let startYaw=0,yaw=0,pitch=previewPitch,goal=yaw,elevation=pitch,phase=0,elapsed=0
   let drag:{id:number,x:number,y:number}|undefined
   let points:T.Vector2[]=[]
-  let aventador:T.Group | undefined
-  let restore:(()=>void) | undefined
   let height=1
   const clamp=T.MathUtils.clamp
   function animate(on:boolean){
@@ -241,24 +283,25 @@ export function homeView(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspec
   return {
     setCar(car:T.Group,h:number,id:string){
       startYaw=previewYaw(id)
-      aventador=id==='lamborghini-aventador'?car:undefined
       height=h
       points=footprint(car)
       reflectVehicle(car)
       reset()
       changed=true
     },
+    draw(renderer:T.WebGLRenderer,hideReflection:boolean){
+      if(hideReflection)floor.hide()
+      else floor.draw(renderer,camera)
+      renderer.render(scene,camera)
+    },
     hide(){
       floor.hide()
       drag=undefined
-      restore?.()
-      restore=undefined
     },
-    draw(renderer:T.WebGLRenderer,delta:number,dirty:boolean,low:boolean){
-      if(aventador && !restore)restore=polish(aventador)
+    update(delta:number,dirty:boolean,low:boolean){
       elapsed+=delta
       const moving=!auto && Math.abs(goal-yaw)+Math.abs(elevation-pitch)>.0001
-      if(!dirty && !changed && !moving && (!auto || elapsed<1/(low?20:30)))return
+      if(!dirty && !changed && !moving && (!auto || elapsed<1/(low?20:30)))return false
       if(auto){
         phase+=Math.min(elapsed,.1)*.42
         yaw=goal+.14*Math.sin(phase)
@@ -271,9 +314,7 @@ export function homeView(canvas:HTMLCanvasElement,scene:T.Scene,camera:T.Perspec
       elapsed=0
       changed=false
       frameCar(camera,points,height,yaw,pitch)
-      if(low)floor.hide()
-      else floor.draw(renderer,camera)
-      renderer.render(scene,camera)
+      return true
     }
   }
 }

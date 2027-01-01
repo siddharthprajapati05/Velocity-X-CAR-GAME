@@ -5,7 +5,7 @@ import { reflectionLayer } from './winter-pavement.ts'
 import { HALF_CAR, lengthScale } from './driving.ts'
 
 // Each path traces one lens on the positive-X half of the fitted GLB.
-// XYZ triples are in car-local metres. Mirror them for the other side.
+// XYZ triples are in metres at the base length. Mirror them for the other side.
 const paths:Record<string,{head:number[][],tail:number[][]}>=profiles
 const lensGlow=(()=>{
   const data=new Uint8Array(64*64*4)
@@ -21,7 +21,7 @@ const lensGlow=(()=>{
 
 export function vehicleLights(parent:T.Object3D,id:string,beams=false){
   const group=new T.Group()
-  const longitudinal=lengthScale(id)
+  group.scale.setScalar(lengthScale(id))
   group.name='Vehicle lights'
   parent.add(group)
   const spots:T.SpotLight[]=[]
@@ -37,7 +37,7 @@ export function vehicleLights(parent:T.Object3D,id:string,beams=false){
     for(const side of [-1,1]){
       for(const coords of segments){
         const points:T.Vector3[]=[]
-        for(let i=0;i<coords.length;i+=3)points.push(new T.Vector3(side*coords[i],coords[i+1],coords[i+2]*longitudinal))
+        for(let i=0;i<coords.length;i+=3)points.push(new T.Vector3(side*coords[i],coords[i+1],coords[i+2]))
         const curve=new T.CatmullRomCurve3(points)
         tubes.push(new T.TubeGeometry(curve,points.length*3,front?0.012:0.011,6,false))
         const halo=new T.Sprite(glow)
@@ -49,7 +49,7 @@ export function vehicleLights(parent:T.Object3D,id:string,beams=false){
       if(front && beams){
         const source=lamps.children.at(-1)!.position
         const spot=new T.SpotLight(0xe2f1ff,0,58,0.28,0.74,1.2)
-        spot.position.set(source.x,source.y,HALF_CAR*longitudinal+.03)
+        spot.position.set(source.x,source.y,HALF_CAR+.03)
         spot.target.position.set(side*1.85,-0.65,31)
         group.add(spot,spot.target)
         spots.push(spot)

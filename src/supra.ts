@@ -20,11 +20,10 @@ export function prepareSupra(car:T.Group,meshes:T.Mesh[]){
         omit(mesh.geometry,[[12343,12345]])
         // The export mixes the normals of deep panel gaps into the broad
         // outer faces. Weight by triangle area, retaining the split seams.
+        // Rebuild in floating point. The quantized source normals cannot
+        // accumulate the small, unnormalized triangle areas.
+        mesh.geometry.deleteAttribute('normal')
         mesh.geometry.computeVertexNormals()
-        mat.metalness=.53
-        mat.roughness=.29
-        mat.clearcoat=.77
-        mat.clearcoatRoughness=.19
         break
       case 'TOYOTA_SUPRA_WINDOWS.002':
         mat.color.setHex(0x536575)
