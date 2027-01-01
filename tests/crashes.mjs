@@ -120,7 +120,8 @@ test('head-on and high-energy incoming hits disable controls, then grant finite 
 
 test('rail wrecks recover on the correct branch, grade and tangent without changing the lap',()=>{
   for(const [path,m,deck,floor] of [
-    [alpine,320,0,()=>0],[harbor,120,0,()=>0],[japan,3000,0,heightAt],
+    [alpine,320,0,()=>0],[harbor,120,0,()=>0],[japan,3200,0,heightAt],
+    [japan,3000,1,heightAt],[japan,10120,-1,heightAt],
     [desert,685,1,m=>profile(m,1).height],[desert,4050,-1,m=>profile(m,-1).height],
     [manhattan,602,1,m=>ground(m,1)],[manhattan,605,-1,()=>0],
     [caldera,2250,1,elevation],[caldera,5100,-1,elevation]

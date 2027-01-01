@@ -9,17 +9,20 @@ const horizon=skyNoise+`
   uniform sampler2D fuji,ridges;
   vec3 panorama(vec3 d){
     float angle=atan(d.x,d.z);
-    float h=max(0.,d.y);
+    float dip=.072*smoothstep(12.,150.,cameraPosition.y);
+    float h=max(-.024,d.y+dip);
     vec3 air=mix(vec3(.84,.87,.9),vec3(.065,.315,.77),smoothstep(-.05,.44,h));
     float cloud=clouds(d.xz*vec2(1.8,3.2)/(h+.12));
     air=mix(air,vec3(.99,.95,.9),.6*smoothstep(.49,.76,cloud)*smoothstep(.05,.23,h));
     vec2 hillsUV=vec2(angle*.63662+.24,h*3.12+.08);
     vec3 hills=texture2D(ridges,hillsUV).rgb;
     air=mix(hills,air,smoothstep(.22,.29,h));
-    vec2 uv=vec2(.5-angle*.67,.023+h*2.64);
+    float zoom=1.+.48*smoothstep(63.,185.,cameraPosition.y);
+    vec2 uv=vec2(.5-angle*.67/zoom,.023+h*2.64/zoom);
     vec3 photo=texture2D(fuji,uv).rgb;
-    float blend=(1.-smoothstep(.43,.74,abs(angle)+.06*cloud))*(1.-smoothstep(.30,.37,h));
-    return mix(air,photo,blend);
+    float blend=(1.-smoothstep(.43,.74,abs(angle)/zoom+.06*cloud))*(1.-smoothstep(.30,.37,h/zoom));
+    vec3 horizonColor=mix(air,photo,blend);
+    return mix(horizonColor,vec3(.25,.366,.434),smoothstep(-.036,.024,-d.y-dip));
   }`
 export function landscape(scene:T.Scene,fuji:T.Texture,ridges:T.Texture,waterGates:number[][]){
   const gates=waterGates.map(([m,x])=>{
@@ -47,7 +50,7 @@ export function landscape(scene:T.Scene,fuji:T.Texture,ridges:T.Texture,waterGat
   sky.frustumCulled=false
   sky.renderOrder=-10
   scene.add(sky)
-  const lake=new T.Mesh(new T.PlaneGeometry(6500,6800),new T.ShaderMaterial({
+  const lake=new T.Mesh(new T.PlaneGeometry(11000,11000),new T.ShaderMaterial({
     uniforms:{...uniforms,gates:{value:gates}},
     vertexShader:`
       varying vec3 world;
@@ -82,7 +85,9 @@ export function landscape(scene:T.Scene,fuji:T.Texture,ridges:T.Texture,waterGat
             reflected=y<1.3?vec3(.026):vec3(.39,.038,.014);
         }
         vec3 water=vec3(.015,.19,.24)*(1.+.25*swell);
-        gl_FragColor=vec4(mix(water,reflected,.18+.62*pow(1.-abs(d.y),7.)),1.);
+        vec3 lake=mix(water,reflected,.18+.62*pow(1.-abs(d.y),7.));
+        float haze=smoothstep(360.,1450.,length(world-cameraPosition));
+        gl_FragColor=vec4(mix(lake,vec3(.25,.366,.434),haze),1.);
         #include <colorspace_fragment>
       }`
   }))

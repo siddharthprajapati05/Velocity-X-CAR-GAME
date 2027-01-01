@@ -10,7 +10,7 @@ import { damagePaint } from './paint.ts'
 import { crashCamera, roadYaw, shutter } from './crash-camera.ts'
 import { crashEffects, poseCrash, suspension } from './crash-effects.ts'
 import { knockdownTicks, slowMotion, wreckTicks, type Impact } from './impact.ts'
-import { japan, heightAt } from './japan/route.ts'
+import { japan, heightAt, crossings, separation as fujiSpread, forkYaw as fujiYaw } from './japan/route.ts'
 import { caldera,cover as calderaCover,groundAt,gate,launches,elevation,forks as calderaForks,forkYaw,separation } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert, roadPoint, frame as desertFrame, profile as terrain, sideOf, groundStation, shade, splits, ramps, split } from './desert/route.ts'
@@ -62,6 +62,9 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
   const port=circuit.harbor
   const volcanic=circuit.caldera
   const fuji=circuit.japan
+  const divided=fuji || volcanic
+  const roadSpread=fuji?fujiSpread:separation
+  const branchYaw=fuji?fujiYaw:forkYaw
   const map=fuji?'japan':volcanic?'caldera':port?'harbor':dunes?'desert':city?'new-york':'alpine'
   const path=fuji?japan:volcanic?caldera:port?harbor:dunes?desert:city?manhattan:alpine
   const name=names[map]
@@ -188,7 +191,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
       if(el('knockoutNotice').textContent!==notice)el('knockoutNotice').textContent=notice
     }
     const navigation={looping:!!timer,progress:trialRun.progress,yaw:cameraYaw,overview,taken:nitro.taken}
-    if(dunes || volcanic)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})),navigation)
+    if(dunes || divided)minimap(worldRun(run,trialRun),race?.rivals.map(r=>({run:worldRun(r.run,r.lap)})),navigation)
     else minimap(run,race?.rivals,navigation)
     nitro.hud(run)
     actionHUD()
@@ -196,7 +199,15 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     const meters=T.MathUtils.clamp(run.result?courseLength:trialRun.progress,0,courseLength)
     setText(distance,String(Math.floor(meters)))
     progress.style.transform='scaleX('+meters/courseLength+')'
-    if(volcanic){
+    if(fuji){
+      const hint=el('nyFork')
+      const fork=crossings.find(f=>meters>=f.start-145 && meters<f.end)
+      const message=fork?(meters<fork.start?'←  '+fork.name+'  ·  '+Math.ceil(fork.start-meters)+' m  →':
+        fork.name+'  ·  Merge in '+Math.ceil(fork.end-meters)+' m'):
+        meters>=8480 && meters<10420?'Mt. Fuji climb  ·  +'+Math.round(heightAt(meters))+' m':''
+      setHidden(hint,paused || !run.started || !!run.result || !!timer || !message)
+      if(!hint.hidden)setText(hint,message)
+    }else if(volcanic){
       const hint=el('nyFork')
       const jump=launches.find(m=>m>=meters && m-meters<195)
       const glass=trialRun.glass!
@@ -396,7 +407,7 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
     paint.dispose()
     if(paused)closePause()
     finish.hidden=true
-    if(city || dunes || volcanic)el('nyFork').hidden=true
+    if(city || dunes || divided)el('nyFork').hidden=true
     sound.stop()
     minimap(run)
     pressed.clear()
@@ -512,17 +523,17 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
 
   function worldRun(car:typeof run,lap:Lap){
     const m=lap.progress
-    if(volcanic){
+    if(divided){
       if(!lap.deck)return car
-      const p=caldera.circuitPoint(m)
-      const shift=lap.deck*separation(m)
-      return {...car,x:car.x+p.tangentZ*shift,distance:car.distance-p.tangentX*shift,yaw:car.yaw+forkYaw(m,lap.deck)}
+      const p=path.circuitPoint(m)
+      const shift=lap.deck*roadSpread(m)
+      return {...car,x:car.x+p.tangentZ*shift,distance:car.distance-p.tangentX*shift,yaw:car.yaw+branchYaw(m,lap.deck)}
     }
     const p=roadPoint(m,sideOf(car.x,car.distance,m),lap.deck)
     return {...car,x:p.x,distance:p.z,yaw:car.yaw+desertFrame(m,lap.deck).yaw}
   }
   function positionCar(body:T.Group, car:typeof run,lap:Lap) {
-    if(dunes || (volcanic && lap.deck)){
+    if(dunes || (divided && lap.deck)){
       const world=worldRun(car,lap)
       body.position.set(world.x,lap.height+.014,world.distance)
       body.rotation.set(lap.pitch,world.yaw,car.roll,'YXZ')
@@ -634,9 +645,9 @@ export function createTestDrive(garage:T.Scene, leave:(enabled:boolean,back?:Ret
           const volume=1-Math.min(1,Math.abs(gate-trialRun.progress)/170)
           if(volume>0)sound.shatter(trialRun.glass.breaker===run?1:volume)
         }
-        effects.step(dunes || volcanic?worldRun(run,trialRun):run,trialRun.airborne)
+        effects.step(dunes || divided?worldRun(run,trialRun):run,trialRun.airborne)
         // Track the path rather than swinging with every change of wheel angle.
-        const turn=volcanic?forkYaw(trialRun.progress,trialRun.deck):dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun)
+        const turn=divided?branchYaw(trialRun.progress,trialRun.deck):dunes?desertFrame(trialRun.progress,trialRun.deck).yaw:deckYaw(trialRun)
         cameraYaw+=(run.heading+turn-cameraYaw)*(1-Math.exp(-8*STEP))
         cameraRoll+=(run.roll*0.28-cameraRoll)*(1-Math.exp(-7*STEP))
         remainder=Math.max(0,remainder-cost)
@@ -804,8 +815,9 @@ export function placeChaseCamera(camera:T.PerspectiveCamera,x:number,z:number,ya
     return
   }
   const line=(lap?.path??alpine).projectOntoTrial(eyeX,eyeZ)
-  if(lap?.path===caldera && lap.deck){
-    const p=caldera.circuitPoint(line.meters,lap.deck*(5.8+separation(line.meters)))
+  if((lap?.path===caldera || lap?.path===japan) && lap.deck){
+    const spread=lap.path===japan?fujiSpread:separation
+    const p=lap.path.circuitPoint(line.meters,lap.deck*(5.8+spread(line.meters)))
     const side=(eyeX-p.x)*p.tangentZ-(eyeZ-p.z)*p.tangentX
     const shift=T.MathUtils.clamp(side,-5,5)-side
     eyeX+=shift*p.tangentZ

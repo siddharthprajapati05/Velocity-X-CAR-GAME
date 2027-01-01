@@ -3,7 +3,7 @@ import { alpine, roadHeight, type Lap } from './trial-route.ts'
 import { desert, groundStation, profile, roadPoint, split, frame } from './desert/route.ts'
 import { caldera, elevation, separation, forkYaw } from './caldera/route.ts'
 import { deckYaw, ground, laneCenter, manhattan } from './nyc/route.ts'
-import { japan, heightAt } from './japan/route.ts'
+import { japan, heightAt, separation as fujiSpread, forkYaw as fujiYaw } from './japan/route.ts'
 import { knockdownTicks, wreckTicks, type Crash } from './impact.ts'
 import { STEP } from './driving.ts'
 
@@ -28,7 +28,7 @@ export function safeEye(position:T.Vector3,lap:Lap){
     floor=height
   }else{
     const m=path.projectOntoTrial(x,z).meters
-    const offset=path===manhattan?laneCenter(m,deck):path===caldera?deck*(5.8+separation(m)):0
+    const offset=path===manhattan?laneCenter(m,deck):path===japan?deck*(5.8+fujiSpread(m)):path===caldera?deck*(5.8+separation(m)):0
     const line=path.circuitPoint(m,offset)
     const width=deck?4.8:10.25
     const side=(x-line.x)*line.tangentZ-(z-line.z)*line.tangentX
@@ -46,7 +46,7 @@ export function safeEye(position:T.Vector3,lap:Lap){
 export function roadYaw(lap:Lap){
   const {path,progress:m,deck}=lap
   const p=path.circuitPoint(m)
-  const turn=path===desert?frame(m,deck).yaw:path===caldera?forkYaw(m,deck):path===manhattan?deckYaw(lap):0
+  const turn=path===desert?frame(m,deck).yaw:path===japan?fujiYaw(m,deck):path===caldera?forkYaw(m,deck):path===manhattan?deckYaw(lap):0
   return Math.atan2(p.tangentX,p.tangentZ)+turn
 }
 
@@ -64,7 +64,7 @@ export function crashCamera(){
       // Face the hit from the side with enough room for the orbit.
       const center=lap.path===manhattan?laneCenter(lap.progress,lap.deck):lap.deck*5.8
       const p=lap.path===desert?roadPoint(lap.progress,center,lap.deck):
-        lap.path.circuitPoint(lap.progress,center+(lap.path===caldera?lap.deck*separation(lap.progress):0))
+        lap.path.circuitPoint(lap.progress,center+(lap.path===japan?lap.deck*fujiSpread(lap.progress):lap.path===caldera?lap.deck*separation(lap.progress):0))
       const offset=(aim.x-p.x)*cos-(aim.z-p.z)*sin
       side=Math.abs(offset)>1?-Math.sign(offset):Math.sign(crash.hit.side || crash.spinRate)
     }

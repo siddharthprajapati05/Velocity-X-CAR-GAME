@@ -122,3 +122,21 @@ export function createPath(corners:number[][],radii:number[]) {
   return {length,sections,bends,circuitPoint,projectOntoTrial,lapMeters,assistedSpeed,cornerRate}
 }
 export type Path=ReturnType<typeof createPath>
+
+// Racing and collision coordinates stay continuous while each half of a
+// straight fans out into its own carriageway and returns to the main road.
+export function dividedRoad<F extends {start:number,end:number,spread:number,ease:number}>(path:Path,forks:F[]){
+  const smooth=(x:number)=>x<0?0:x>1?1:x*x*(3-2*x)
+  const forkAt=(m:number)=>forks.find(f=>m>=f.start && m<f.end)
+  function separation(m:number){
+    const f=forkAt(m)
+    return f?f.spread*smooth(Math.min(m-f.start,f.end-m)/f.ease):0
+  }
+  function forkYaw(m:number,deck:number){
+    return deck?Math.atan(deck*(separation(m+.5)-separation(m-.5))):0
+  }
+  function forkPoint(m:number,side:number,deck:number){
+    return path.circuitPoint(m,side+deck*separation(m))
+  }
+  return {forkAt,separation,forkYaw,forkPoint}
+}

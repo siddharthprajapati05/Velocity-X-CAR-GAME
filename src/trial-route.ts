@@ -1,8 +1,8 @@
 import { actionStep, award, breakProps, newActions, padStep, rotationProgress } from './actions.ts'
 import { advanceImpact, landingImpact, railImpact, wreckTicks } from './impact.ts'
 import { harbor } from './harbor/route.ts'
-import { japan, heightAt, pitchAt } from './japan/route.ts'
-import { advanceCaldera,advanceGlass,caldera,followCalderaFork,freshGlass } from './caldera/route.ts'
+import { japan, crossingAt, heightAt, pitchAt } from './japan/route.ts'
+import { advanceCaldera,advanceGlass,caldera,forkAt,freshGlass } from './caldera/route.ts'
 import { altitude, constrainDesert, desert } from './desert/route.ts'
 import { scoreRush, type Rush } from './rush.ts'
 import { createPath, type Path } from './path.ts'
@@ -129,8 +129,29 @@ export function moveTrial(run: Run, trialRun: ReturnType<typeof newTrialRun>, in
   return {before,oldX,oldZ}
 }
 
+// As in Desert Mirage, steering stays in road coordinates. Pick a side
+// at the nose of the divider and release it when exiting either end.
+function followDividedRoad(run:Run,lap:Lap,scrub:boolean){
+  const near=lap.path.projectOntoTrial(run.x,run.distance)
+  const m=near.meters,f=lap.path===japan?crossingAt(m):forkAt(m)
+  const {tangentX:tx,tangentZ:tz}=lap.path.circuitPoint(m)
+  const side=(run.x-near.x)*tz-(run.distance-near.z)*tx
+  if(!f)lap.deck=0
+  else if(!lap.deck)lap.deck=side>0?1:-1
+  const t=f?Math.min(1,(m-f.start)/16,(f.end-m)/16):0
+  const inner=2.25*t*t*(3-2*t)
+  const bounded=Math.max(lap.deck===1?inner:-9.3,Math.min(lap.deck===-1?-inner:9.3,side))
+  if(bounded===side)return
+  lap.barrier=true
+  run.x+=(bounded-side)*tz
+  run.distance-=(bounded-side)*tx
+  const sign=Math.sign(side-bounded)
+  const out=sign*(tz*Math.sin(run.heading)-tx*Math.cos(run.heading))*Math.sign(run.speed)
+  if(scrub && out>0)run.speed*=Math.exp(-5*out*out*STEP)
+  if(sign*run.slide>0)run.slide=0
+}
 export function constrainToTrack(run: Run, scrub = false, lap?:Lap, moving=false) {
-  if(lap?.path===caldera)return followCalderaFork(run,lap,scrub)
+  if(lap?.path===caldera || lap?.path===japan)return followDividedRoad(run,lap,scrub)
   if(lap?.path===desert)return constrainDesert(run,lap,scrub)
   if(lap?.path===manhattan) {
     followFork(run,lap,moving,scrub)
@@ -181,7 +202,8 @@ export function finishTrialStep(run: Run, trialRun: ReturnType<typeof newTrialRu
   if(wasAirborne && !trialRun.airborne){
     const {trick,rotation,sign}=trialRun.actions
     if(trick==='Barrel roll' && rotation<1)run.roll+=sign*2*Math.PI*rotationProgress(rotation)
-    landingImpact(run,fallSpeed)
+    const gradeSpeed=trialRun.path===japan?(heightAt(trialRun.progress)-heightAt(previousProgress))/STEP:0
+    landingImpact(run,fallSpeed+gradeSpeed)
     trialRun.rollRate=0
     run.roll=0
   }

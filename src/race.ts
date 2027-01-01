@@ -1,7 +1,7 @@
 import { lateral, newRaceSkills, raceSkills, recordPhoto } from './race-skills.ts'
 import { award, checkPass } from './actions.ts'
 import { protectedCar, racerImpact } from './impact.ts'
-import { japan } from './japan/route.ts'
+import { crossings,japan } from './japan/route.ts'
 import { advanceGlass,caldera,forks } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert } from './desert/route.ts'
@@ -189,9 +189,10 @@ function driver(rival:Rival,race:Race):Input {
   // The curb lane on the lower road belongs to ambient traffic.
   const lane=laneOffset(rival)
   const spacing=lap.deck===-1 && lap.path===manhattan ? .26 : .30
-  const center=lap.path===desert || lap.path===caldera?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
+  const center=lap.path===desert || lap.path===caldera || lap.path===japan?lap.deck*5.8:laneCenter(lap.progress,lap.deck)
   let offset=lap.deck ? center+lane*spacing : lane
-  if(lap.path===caldera && !lap.deck && forks.some(f=>f.start>lap.progress && f.start-lap.progress<95)){
+  const branches=lap.path===japan?crossings:lap.path===caldera?forks:undefined
+  if(!lap.deck && branches?.some(f=>f.start>lap.progress && f.start-lap.progress<95)){
     const side=Math.abs(lane)>1?Math.sign(lane):rival.slot%2?1:-1
     offset=side*5.8+lane*spacing
   }

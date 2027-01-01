@@ -1,5 +1,5 @@
 import { setText, setHidden } from './hud.ts'
-import { japan } from './japan/route.ts'
+import { japan,crossings,crossingAt,forkPoint as fujiPoint } from './japan/route.ts'
 import { caldera,gate,exit,forks as calderaForks,forkPoint,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert,roadPoint,splits,span as desertSpan,tunnelStart,tunnelEnd } from './desert/route.ts'
@@ -44,13 +44,14 @@ const degrees=180/Math.PI
 function createGPS(track:Track,items:Pickup[]){
   const dunes=track==='desert',city=track==='new-york'
   const path=track==='japan'?japan:track==='caldera'?caldera:track==='harbor'?harbor:dunes?desert:city?manhattan:alpine
-  const branches=track==='caldera'?calderaForks:(dunes?splits:city?forks:[])
+  const divided=track==='japan'?fujiPoint:track==='caldera'?forkPoint:undefined
+  const branches=track==='japan'?crossings:track==='caldera'?calderaForks:(dunes?splits:city?forks:[])
     .map(start=>({start,end:start+(dunes?desertSpan:span)}))
   const length=Math.round(path.length)
   function segment(start:number,end:number,deck:Deck){
     const coords=[]
     for(let m=start;m<=end;m+=5){
-      const p=track==='caldera'?forkPoint(m,deck*5.8,deck):dunes?roadPoint(m,deck*5.8,deck):path.circuitPoint(m,city?laneCenter(m,deck):0)
+      const p=divided?divided(m,deck*5.8,deck):dunes?roadPoint(m,deck*5.8,deck):path.circuitPoint(m,city?laneCenter(m,deck):0)
       coords.push((-p.x).toFixed(2)+','+(-p.z).toFixed(2))
     }
     return 'M'+coords.join('L')
@@ -91,7 +92,7 @@ function createGPS(track:Track,items:Pickup[]){
     setText(percent,Math.floor(Math.max(0,Math.min(1,m/length))*100)+'%')
     const upcoming=path.bends.find(b=>m<b.start+b.size)
     const next=upcoming??(nav.looping?path.bends[0]:undefined)
-    const split=track==='caldera' && branches.find(f=>m>=f.start-145 && m<f.start+12)
+    const split=divided && branches.find(f=>m>=f.start-145 && m<f.start+12)
     const cue=split?'Split':next?(next.turn>0?'Left':'Right'):'Finish'
     if(lastCue!==cue){
       lastCue=cue
@@ -129,19 +130,22 @@ export function circuitOutline(track:Track){
   const fuji=track==='japan'
   const path=fuji?japan:volcanic?caldera:port?harbor:city?manhattan:dunes?desert:alpine
   const {point,mapPoint,route}=track==='alpine'?mountain:projection(dunes?{length:desert.length,circuitPoint:m=>roadPoint(m)}:path)
+  const branches=fuji?crossings:volcanic?calderaForks:[]
+  const splitPoint=fuji?fujiPoint:volcanic?forkPoint:roadPoint
   const curve=(a:number,b:number,deck:-1|0|1)=>{
     const coords=[]
     for(let m=a;m<=b;m+=4){
-      const p=volcanic?forkPoint(m,deck*5.8,deck):roadPoint(m,deck*5.8,deck)
+      const p=splitPoint(m,deck*5.8,deck)
       coords.push(point(p.x,p.z))
     }
     return 'M'+coords.join('L')
   }
   const road='M'+route.map((base,i)=>{
-    const p=volcanic && forkAt(i*4)?forkPoint(i*4,5.8,1):base
+    const split=fuji?crossingAt(i*4):volcanic && forkAt(i*4)
+    const p=split?splitPoint(i*4,5.8,1):base
     return point(p.x,p.z)
-  }).join('L')+'Z'+(volcanic?calderaForks.map(f=>curve(f.start,f.end,-1)).join(''):
-    dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):'')
+  }).join('L')+'Z'+(dunes?splits.map(a=>curve(a,a+1000,-1)).join(''):
+    branches.map(f=>curve(f.start,f.end,-1)).join(''))
   const ranges=volcanic?[[gate,exit]]:port||fuji?[]:city?[...tunnels,...forks.map(a=>[a,a+span])]:[[TUNNEL_START,TUNNEL_START+TUNNEL_LENGTH]]
   const tunnel=dunes?curve(tunnelStart,tunnelEnd,0):ranges.map(([a,b])=>{
     const start=path.circuitPoint(a),end=path.circuitPoint(b)

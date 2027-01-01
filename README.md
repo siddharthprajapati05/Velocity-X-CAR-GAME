@@ -95,7 +95,7 @@ Select **Neon Harbor**, **Alpine Circuit**, **New York**, **Desert Mirage**, **C
 
 ## Japan
 
-Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick Play → Japan → Start race** for five opponents. This fictional 12 km loop through the Fuji Five Lakes region has 16 turns and 154 nitro pickups. Leave the lakeshore under pink cherry blossoms, climb through cedar woods to a 68 m ridge, then cross the red bridge and follow the shop-lined road back toward Mount Fuji. Red bands on the asphalt mark the approaches to bends. [Scenery and texture sources](src/japan/ASSETS.md)
+Choose **Time Trial → Japan → Start time trial** for a solo drive or **Quick Play → Japan → Start race** for five opponents. This fictional 12 km loop through the Fuji Five Lakes region has 16 turns, 14 jump ramps and 158 nitro pickups. Choose a side at each of six bridges. Both branches rejoin before the next bend. After the red suspension bridge at Lake Yamanaka, climb through the volcanic rock cuts to Fuji Pass, 185 m above the starting grid. Watch for red braking bands on the descent. [Scenery and texture sources](src/japan/ASSETS.md)
 
 ## Neon Harbor
 

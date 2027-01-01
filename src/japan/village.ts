@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { type District, ball, box, drum, pi, plane, solid } from '../nyc/kit.ts'
-import { heightAt } from './route.ts'
-import { bridge, point } from './road.ts'
+import { crossingAt, heightAt } from './route.ts'
+import { point } from './road.ts'
 
 const lacquer=0xb72f17, timber=0x502d20, tile=0x363c44, brass=0xc0954b
 
@@ -68,7 +68,7 @@ export function pagoda(b:District,m:number,x:number){
 
 export function torii(b:District,m:number,x:number){
   b.lod(620)
-  const y=bridge(m)?0:heightAt(m)
+  const y=crossingAt(m)?.lake?0:heightAt(m)
   for(const s of [-1,1]){
     b.put(m,x+s*4,y+4,.88,12,.88,lacquer,solid,drum,0,0,s*.045)
     b.put(m,x+s*4.2,y-.32,1.15,3.5,1.15,0x302c2a,solid,drum)

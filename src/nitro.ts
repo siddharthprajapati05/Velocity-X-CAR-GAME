@@ -1,5 +1,5 @@
 import { setClass, setHidden, setText } from './hud.ts'
-import { heightAt, pitchAt } from './japan/route.ts'
+import { forkPoint as fujiPoint, heightAt, pitchAt } from './japan/route.ts'
 import { elevation,forkPoint } from './caldera/route.ts'
 import { roadPoint,split } from './desert/route.ts'
 import type { Track } from './tracks.ts'
@@ -68,7 +68,8 @@ export function nitroEffects(scene:T.Scene,track:Track) {
     const group=new T.Group()
     group.name='Nitro '+p.kind+' '+p.metres+'m'
     if(track==='japan'){
-      group.position.set(p.x,heightAt(p.metres)+.01,p.z)
+      const point=fujiPoint(p.metres,p.lane,Math.sign(p.lane))
+      group.position.set(point.x,heightAt(p.metres)+.01,point.z)
       group.rotation.order='YXZ'
       group.rotation.x=pitchAt(p.metres)
     }else if(track==='desert'){

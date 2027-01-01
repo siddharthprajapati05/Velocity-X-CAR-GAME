@@ -1,4 +1,4 @@
-import { japan } from './japan/route.ts'
+import { japan,crossingAt } from './japan/route.ts'
 import { caldera,launches,forkAt } from './caldera/route.ts'
 import { harbor } from './harbor/route.ts'
 import { desert, splits } from './desert/route.ts'
@@ -30,7 +30,7 @@ const layout:Station[]=[
 function withSideLanes(path:Path,stations:Station[]){
   const extras:Station[]=[]
   for(const [metres,lane,kind] of stations){
-    if(metres<100 || Math.abs(lane)>4.4)continue
+    if(metres<100 || Math.abs(lane)>4.4 || (path===japan && crossingAt(metres)))continue
     for(const side of [-4.4,4.4]){
       if(Math.sign(lane)!==Math.sign(side))extras.push([metres,side,kind])
     }
@@ -41,11 +41,15 @@ function withSideLanes(path:Path,stations:Station[]){
 }
 export const pickups=withSideLanes(alpine,layout)
 
-export const japanPickups=withSideLanes(japan,Array.from({length:60},(_,i)=>{
+export const japanPickups=withSideLanes(japan,Array.from({length:60},(_,i)=>i).flatMap((i):Station[]=>{
   const metres=i*200+65
-  const lane=[0,4.4,0,-4.4,0][i%5]
+  // Leave the merge line open while drivers choose their next lane.
+  const lane=crossingAt(metres-150)?4.4:[0,4.4,0,-4.4,0][i%5]
   const kind:Kind=i%5===4?'red':i%2?'blue':'yellow'
-  return [metres,lane,kind]
+  const bridge=crossingAt(metres)
+  if(!bridge)return [[metres,lane,kind]]
+  if(bridge.end-bridge.start>=400)return [-7.9,-3.7,3.7,7.9].map(x=>[metres,x,kind])
+  return [[metres,-5.8,kind],[metres,5.8,kind]]
 }))
 
 const pierLayout:Station[]=[

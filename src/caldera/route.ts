@@ -1,4 +1,4 @@
-import {createPath} from '../path.ts'
+import {createPath,dividedRoad} from '../path.ts'
 import {STEP,type Run} from '../driving.ts'
 import type {Lap} from '../trial-route.ts'
 
@@ -23,38 +23,8 @@ export const forks=[
   {start:4580,end:5700,spread:48,ease:260},
   {start:6260,end:7940,spread:44,ease:240}
 ]
-export const forkAt=(m:number)=>forks.find(f=>m>=f.start && m<f.end)
-export function separation(m:number){
-  const f=forkAt(m)
-  return f?f.spread*smooth(Math.min(m-f.start,f.end-m)/f.ease):0
-}
-export function forkYaw(m:number,deck:number){
-  return deck?Math.atan(deck*(separation(m+.5)-separation(m-.5))):0
-}
-export function forkPoint(m:number,side:number,deck:number){
-  return caldera.circuitPoint(m,side+deck*separation(m))
-}
+export const {forkAt,separation,forkYaw,forkPoint}=dividedRoad(caldera,forks)
 
-// As in Desert Mirage, steering stays in road coordinates. Pick a side
-// at the nose of the divider and release it when exiting either end.
-export function followCalderaFork(run:Run,lap:Lap,scrub:boolean){
-  const near=caldera.projectOntoTrial(run.x,run.distance)
-  const m=near.meters,f=forkAt(m)
-  const {tangentX:tx,tangentZ:tz}=caldera.circuitPoint(m)
-  const side=(run.x-near.x)*tz-(run.distance-near.z)*tx
-  if(!f)lap.deck=0
-  else if(!lap.deck)lap.deck=side>0?1:-1
-  const inner=f?2.25*smooth(Math.min(m-f.start,f.end-m)/16):0
-  const bounded=Math.max(lap.deck===1?inner:-9.3,Math.min(lap.deck===-1?-inner:9.3,side))
-  if(bounded===side)return
-  lap.barrier=true
-  run.x+=(bounded-side)*tz
-  run.distance-=(bounded-side)*tx
-  const sign=Math.sign(side-bounded)
-  const out=sign*(tz*Math.sin(run.heading)-tx*Math.cos(run.heading))*Math.sign(run.speed)
-  if(scrub && out>0)run.speed*=Math.exp(-5*out*out*STEP)
-  if(sign*run.slide>0)run.slide=0
-}
 export const cover=(m:number)=>smooth(Math.min(m-gate,exit-m)/24)
 export function elevation(m:number){
   let y=0

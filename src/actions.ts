@@ -2,7 +2,7 @@ import { NITRO_TICKS, STEP, driftIntensity, type Run } from './driving.ts'
 import { caldera, launches, elevation } from './caldera/route.ts'
 import { desert, ramps, profile } from './desert/route.ts'
 import { manhattan, forks, ground } from './nyc/route.ts'
-import { japan, heightAt } from './japan/route.ts'
+import { japan, crossings, heightAt, pitchAt } from './japan/route.ts'
 import { harbor } from './harbor/route.ts'
 import type { Lap } from './trial-route.ts'
 import type { Path } from './path.ts'
@@ -21,7 +21,7 @@ export function actionLayout(path:Path){
   if(cached)return cached
   const stations=path===caldera || path===manhattan?[]:
     path===desert?[82,3260]:
-    path===japan?[168,1000,1600,5520,8120,10950]:
+    path===japan?[130,1000,1616,2160,3320,3752,4930,6500,6940,7470,8996,10840,11200,11748]:
     path===harbor?[115,1330,1910,2200]:[115,2710,3270,4805,5680]
   const pads=stations.map((m,i)=>({m,lane:(i%2?-1:1)*(path===desert?8.55:7.9)}))
   const lips=path===caldera?launches:path===manhattan?forks.map(m=>m+316):
@@ -36,6 +36,7 @@ export function actionLayout(path:Path){
     props.push({kind,m,lane,x:p.x,z:p.z})
   }
   for(const [i,m] of clusters.entries()){
+    if(path===japan && crossings.some(f=>m>=f.start-15 && m<=f.end+15))continue
     if(lips.some(lip=>m>=lip-32 && m<lip+108))continue
     const side=i%2?1:-1
     const lane=side*(path===manhattan?6.7:7.3)
@@ -113,10 +114,11 @@ export function padStep(run:Run,lap:Lap,previous:number,oldHeight:number){
     const rise=rampHeight*Math.min(1,1+(lap.progress-m)/rampLength)
     state.padLift=Math.min(rise,state.padLift+.14)
     lap.height+=state.padLift
-    lap.pitch=-Math.atan(rampHeight/rampLength)
+    const grade=lap.path===japan?-Math.tan(pitchAt(m)):0
+    lap.pitch=-Math.atan(rampHeight/rampLength+grade)
     if(lap.progress>m){
       lap.airborne=state.padFlight=true
-      lap.verticalSpeed=run.speed>16?Math.min(9,4.25+run.speed*.07):0
+      lap.verticalSpeed=run.speed>16?Math.min(9,4.25+run.speed*.07)+run.speed*grade:0
       state.padLift=0
     }
     return
